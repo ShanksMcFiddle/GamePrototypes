@@ -1514,8 +1514,8 @@ $('menu').addEventListener('cancel', e => { if (!(S && S.started && !S.over)) e.
 $('menubtn').onclick = showMenu;
 
 // ---------- send the finished game's log to the Google Sheet ----------
-// Paste the web app address (it ends in /exec) between the quotes. While it's empty, nothing is sent and players are asked to email the log instead.
-const LOG_URL = '';
+// The sheet's web app address. If this is left empty, nothing is sent and players are asked to email the log instead.
+const LOG_URL = 'https://script.google.com/macros/s/AKfycbxULdEK8FXTh-HcTj6DR7an8IA7JVGR1ohuI8_OYx_owE_icKw-OPI_MHLUsI9_eDwV/exec';
 const logNote = () => LOG_URL ? '<p class="mute">When the game ends, its log, including player names, is sent to the designer to help improve the game.</p>' : '';
 function sendLog() {
   if (!LOG_URL || (NET.role === 'guest' && NET.started)) return; // online, only the host sends, so each game is saved once
