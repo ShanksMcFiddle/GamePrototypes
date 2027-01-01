@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Near Mint Playtest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lively playtest table, clear enough to judge rules by.
+   IDEA: a grading-slab resale counter: every item and card reads like a graded label.
+   PICTURE: the looping hype track with four item tokens, the trick and your hand.
+   COLOUR and TYPE: white slab ground, black ink, grading-label red accent, four item colours; Archivo.
+   LAYOUT: board on top, table and your hand next, players and log beside, settings tucked away. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#111214);--pn:light-dark(#fff,#1b1c1f);--ln:light-dark(#dedcd6,#30323a);--ink:light-dark(#141414,#f1f1ef);--dim:light-dark(#6a6862,#a4a29b);--red:light-dark(#d3202f,#ff5260);--soft:light-dark(#fbe7e8,#3a1a1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1.5px solid var(--ln);background:var(--pn);border-radius:10px;padding:6px 14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:800}
+.band{padding:clamp(16px,3vw,32px) max(4vw,14px)}
+.dim{color:var(--dim);font-size:14px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-bottom:0}
+.logo{display:flex;align-items:center;gap:12px}
+.logo .slab{background:var(--red);color:#fff;font-weight:900;font-size:13px;padding:6px 9px;border-radius:6px;line-height:1.1;text-align:center}
+h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:900;letter-spacing:-.02em}
+.status{font-weight:600;color:var(--dim)}
+.hbtn{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<header class="band">
+  <div class="logo"><div class="slab">NM<br>9.8</div><div><h1>Near Mint</h1><div class="status" id="status">Playtest table: you vs. computer players</div></div></div>
+  <div class="hbtn"><span class="netchip" id="netchip" hidden></span><button data-a="new" id="newbtn">New game</button><button data-a="menu" id="menubtn">Menu</button><button data-a="toggleset" id="setbtn">Settings</button></div>
+</header>
+
+<style>
+#online{margin:0 max(4vw,14px) 18px}
+#online[hidden]{display:none}
+.lob{display:grid;gap:14px;max-width:640px}
+.lob input,.lob select{font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--ln);border-radius:10px;background:var(--bg);padding:6px 12px}
+.lob .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.code{font-size:clamp(34px,7vw,52px);font-weight:900;letter-spacing:.12em;color:var(--red);line-height:1}
+.seat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border:1.5px solid var(--ln);border-radius:10px;padding:8px 12px}
+.netchip{align-self:center;font-size:13px;font-weight:800;background:var(--soft);border-radius:999px;padding:6px 12px}
+.netchip[hidden],#newbtn[hidden],#setbtn[hidden]{display:none}
+#netmsg{color:var(--red);font-weight:600;min-height:1.5em;margin:0}
+</style>
+<section id="online" class="box" hidden aria-label="Play online"><h2>Play online</h2><div id="lobby" class="lob"></div><p id="netmsg" aria-live="polite"></p></section>
+
+<style>
+#settings{margin:0 max(4vw,14px);background:var(--pn);border:1.5px solid var(--ln);border-radius:14px;padding:18px}
+#settings[hidden]{display:none}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+.sgrid h3{margin:0 0 8px;font-size:17px}
+.vals{border-collapse:collapse;width:100%}
+.vals th,.vals td{text-align:left;padding:4px 6px;font-size:14px}
+.num{width:76px;min-height:40px;font-size:16px;padding:4px 8px;border:1.5px solid var(--ln);border-radius:8px;background:var(--bg);text-align:right}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 0;font-size:14px}
+</style>
+<section id="settings" hidden aria-label="Settings">
+  <div class="sgrid" id="setgrid"></div>
+  <p class="dim">Values and rewards apply right away. Items marked * apply when you start a new game. <button data-a="resetset">Reset to defaults</button></p>
+</section>
+
+<style>
+.board{display:grid;gap:18px}
+.track{display:grid;grid-template-columns:repeat(9,minmax(52px,1fr));grid-template-rows:auto minmax(92px,auto) minmax(92px,auto);min-width:560px;border:2px solid var(--ln);border-radius:14px;overflow:hidden;background:var(--pn);position:relative}
+.cell{border-left:1px solid var(--ln);display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px 8px}
+.cell.up{grid-row:2;border-bottom:1px solid var(--ln)}.cell.down{grid-row:3}
+.cell.zero{grid-column:1;grid-row:2/4;border-left:0;justify-content:center}
+.cell b{font-size:24px;font-weight:800;line-height:1.1;color:light-dark(#5e9a4d,#8fca7c)}
+.cell.down b{color:light-dark(#c86468,#f0989b)}
+.cell.zero b{font-size:40px;color:var(--dim)}
+.cell .toks{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+.cell.hot1{background:var(--soft)}.cell.hot2{background:color-mix(in srgb,var(--red) 22%,var(--pn))}
+.bonus{grid-row:1;text-align:center;font-size:13px;font-weight:800;padding:4px 2px;background:var(--bg);border-left:1px solid var(--ln);border-bottom:1px solid var(--ln)}
+.bonus.blank{background:transparent;border-left:0}
+@media(max-width:600px){.track{min-width:0;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:auto minmax(80px,auto) minmax(80px,auto)}.cell b{font-size:17px}.cell.zero b{font-size:28px}.cell .tok{width:22px;height:22px;font-size:11px}.bonus{font-size:12px}}
+.wrapmark{position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;color:var(--dim);writing-mode:vertical-rl;pointer-events:none}
+.tok{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:900;font-size:13px;display:grid;place-items:center;box-shadow:0 2px 0 rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.3)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--dim);margin-top:6px}
+table.mkt{width:100%;border-collapse:collapse;background:var(--pn);border:1.5px solid var(--ln);border-radius:12px;overflow:hidden}
+.mkt th,.mkt td{padding:9px 10px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap;font-size:15px}
+.mkt th{font-size:13px;color:var(--dim);font-weight:600}
+.mkt td:first-child,.mkt th:first-child{text-align:left}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--sc);margin-right:6px;vertical-align:-1px}
+.rk{display:inline-block;min-width:26px;padding:1px 6px;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:800;text-align:center}
+</style>
+<section class="band board" aria-label="Hype track and market">
+  <div><div class="scroll"><div class="track" id="track"></div></div>
+  <div class="legend"><span>The track is a loop: rising items move right along the top row, falling items move right along the bottom row. Past 8 an item gets tired and drops to −8; past −8 it turns ironically cool and jumps to 8.</span><span id="hotlegend"></span></div></div>
+  <div class="scroll"><table class="mkt" id="market"></table></div>
+</section>
+
+<style>
+.table{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;padding-top:0}
+@media(max-width:900px){.table{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--pn);border:1.5px solid var(--ln);border-radius:14px;padding:16px}
+.box h2{margin:0 0 10px;font-size:20px;font-weight:800}
+.trickrow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;min-height:150px}
+.play{display:flex;flex-direction:column;gap:4px;align-items:center;font-size:13px;font-weight:600}
+.play.win .card{outline:3px solid var(--red)}
+.cards{display:flex;gap:4px}
+.card{width:78px;height:112px;border-radius:9px;border:1.5px solid var(--ln);background:var(--pn);display:flex;flex-direction:column;align-items:center;padding:0 0 6px;overflow:hidden;box-shadow:0 2px 0 var(--ln);flex:none}
+button.card{padding:0 0 6px;min-height:0}
+.card .cb{background:var(--sc);color:#fff;width:100%;font-size:11px;font-weight:800;padding:3px 2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .cv{font-size:34px;font-weight:900;line-height:1.15;color:var(--sc)}
+.card .pips{display:flex;gap:3px;height:10px}
+.card .pips i{width:9px;height:9px;border-radius:50%;background:var(--sc)}
+.card .ch{font-size:11px;color:var(--dim);margin-top:auto}
+.card.joker{--sc:var(--ink)}
+.card.sel{transform:translateY(-10px);outline:3px solid var(--red);transition:transform .15s}
+.card.side{transform:rotate(90deg) scale(.8);margin:0 14px}
+.hand{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px}
+.trend{display:inline-flex;align-items:center;gap:6px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--bg);border:1.5px solid var(--ln);font-size:14px}
+.sideacts{margin-top:10px;font-size:14px;color:var(--dim)}
+#panel{margin-top:14px;border-top:1.5px solid var(--ln);padding-top:14px}
+.modes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.modes .on,.items .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.items{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.stp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.stp span{flex:1 1 220px;font-size:15px}
+.stp button{width:44px;padding:0;font-size:20px;font-weight:800}
+.stp b{min-width:22px;text-align:center;font-size:18px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:15px;cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;margin-top:1px}
+.go{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+.go em{color:var(--red);font-style:normal;font-weight:600}
+.big{font-size:20px;font-weight:800;margin:0 0 10px}
+.hint{color:var(--dim);margin:6px 0}
+.note{margin:6px 0;padding:8px 12px;border-radius:10px;background:var(--soft);font-weight:600}
+</style>
+<section class="band table" aria-label="Table">
+  <div class="box" id="trickbox">
+    <h2 id="trickhead">Trick</h2>
+    <div class="trickrow" id="trick"></div>
+    <div class="sideacts" id="side"></div>
+    <div id="panel"></div>
+    <div class="hand" id="hand" aria-label="Your hand"></div>
+  </div>
+  <style>
+  .pl{border:1.5px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+  .pl.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+  .pl .cash{font-size:22px;font-weight:900;text-align:right}
+  .hold{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+  .chip{background:var(--sc);color:#fff;border-radius:6px;padding:1px 7px;font-size:13px;font-weight:800;white-space:nowrap}
+  .tag{margin-left:6px;font-size:12px;background:var(--red);color:#fff;border-radius:5px;padding:1px 6px;font-weight:800}
+  #log{list-style:none;padding:0;margin:0;max-height:340px;overflow:auto;font-size:14px}
+  #log li{padding:5px 0;border-bottom:1px solid var(--ln)}
+  #log li.h{font-weight:800}
+  .recbar{display:flex;flex-wrap:wrap;gap:6px}.recbar button{font-size:14px;padding:6px 10px}
+  #copybox{width:100%;height:220px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1.5px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px}
+  #log li.tk{font-weight:800;color:var(--red);border-bottom:2px solid var(--red);padding-top:12px}
+  </style>
+  <div>
+    <div class="box"><h2>Players</h2><div id="players"></div></div>
+    <div class="box" id="logbox" style="margin-top:18px"><h2>Log</h2>
+      <div class="recbar"><button data-a="copytext">Copy game log</button><button data-a="copyjson">Copy game data</button></div>
+      <p class="dim" id="recinfo" style="margin:6px 0 10px" aria-live="polite"></p>
+      <ul id="log"></ul></div>
+  </div>
+</section>
+
+<style>
+.notes{padding-top:0}
+.notes details{background:var(--pn);border:1.5px solid var(--ln);border-radius:14px;padding:14px 18px}
+.notes summary{font-weight:800;cursor:pointer;min-height:32px}
+.notes li{margin:4px 0;max-width:75ch}
+</style>
+<style>
+.simbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px}
+.simbox select{font:inherit;min-height:44px;border:1.5px solid var(--ln);border-radius:10px;background:var(--pn);padding:6px 10px}
+#simOut h3{margin:16px 0 8px;font-size:16px}
+.sims{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px 28px}
+.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:7px;font-size:15px}
+.bar .tr{height:16px;border-radius:8px;background:var(--bg);overflow:hidden;border:1px solid var(--ln)}
+.bar .fl{display:block;height:100%;background:var(--red)}
+.bar b,.avg td:last-child{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.avg{width:100%;border-collapse:collapse;font-size:15px}
+.avg td{padding:6px 0;border-bottom:1px solid var(--ln)}
+</style>
+<section class="band" style="padding-top:0" aria-label="Bot vs bot simulation">
+  <div class="box">
+    <h2>Bot vs bot</h2>
+    <p class="dim" style="margin:0">Every seat plays the bot strategy, using your current settings. Your game in progress isn't touched.</p>
+    <div class="simbox"><select id="simN" aria-label="Number of games"><option>100</option><option selected>500</option><option>1000</option><option>2000</option></select><button class="primary" data-a="sim" id="simBtn">Run games</button><span class="dim" id="simProg" aria-live="polite"></span></div>
+    <div id="simOut"></div>
+  </div>
+</section>
+
+<section class="band notes">
+  <details><summary>How this prototype reads the rules</summary>
+  <ul>
+    <li>The deck is 4 suits of 1–10 (40 cards). Pips: 1–3 = 1, 4–7 = 2, 8–9 = 3, 10 = 4. A 10, natural or boosted, can buy a fifth pip for $2 (adjustable). That pip adds hype and buy/sell capacity, and raises the card's strength to 11. The rules file says "1-9" in one place, but its pip table includes 10, so 10 is in.</li>
+    <li>Each item has one pile of 6 copies (adjustable), at every player count. Each player's starting item is a genuine copy dealt at random from the piles.</li>
+    <li>A card used to buy or sell goes sideways. It doesn't count in the trick or move hype. It can be any suit, and it moves up to its pips in items of one type, in any mix of genuine and counterfeit.</li>
+    <li>Buyers choose genuine or counterfeit for each copy they take. A counterfeit costs its value or the minimum, whichever is higher. It sells and scores at its plain value, which can be $0.</li>
+    <li>When you sell, every item in the sale is priced at once: the current price plus the hot bonus. Then hype drops 1 for each item sold (adjustable in Settings). Sold copies go back to the pile, and the next buyer can choose either kind.</li>
+    <li>Buying the last copy in a pile, genuine or counterfeit, moves that item's hype up 1. There are no market crashes.</li>
+    <li>Changing the trend costs the first-change price, plus the step for each earlier change in that trick. Strength ties, including ties created by boosting, go to the card played first.</li>
+    <li>Double action: once per game, you can use two cards in one turn. Two trick cards of the same suit count as one play, with their values added together for strength. Two trick cards of different suits count separately, each with its own value. Either way, every card moves its own suit's hype. You can also combine any two cards into one purchase or sale, with their pips added together and everything priced at once, or take two separate actions. With two separate actions, the first one changes prices before the second.</li>
+    <li>The computer players look at where each move would leave the track, their own items and everyone else's. They pay to change the trend to loop an item around, play two suits at once, and combine cards for big sales. They only use what anyone at the table could see, plus their own hand.</li>
+    <li>The winner of a trick earns $3 (adjustable). The hype track runs from −8 to 8 and loops at both ends.</li>
+    <li>No buying during the first trick of the game. If nobody plays a card to the trick, nobody wins it and the same player leads again.</li>
+    <li>The game lasts 2 hands by default, adjustable in Settings. Each new hand is led by the player with the least cash. A tie goes to whoever holds the lowest-value items, then to the next player in reverse turn order from whoever led the last trick. Final score is cash plus items at market value. Ties go to whoever holds the most items of the highest-priced type.</li>
+  </ul></details>
+</section>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:9}
+#modal[hidden]{display:none}
+#modal .box{max-width:440px;width:100%}
+#modal .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+</style>
+<div id="modal" hidden role="dialog" aria-modal="true"><div class="box" id="modalbox"></div></div>
+
+<style>
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;overflow:auto}
+.overlay[hidden]{display:none}
+.menubox{max-width:460px;width:100%;text-align:center}
+.menubox h2{font-size:40px;font-weight:900;margin:8px 0 4px}
+.menubox .slab{display:inline-block;background:var(--red);color:#fff;font-weight:900;font-size:13px;padding:6px 9px;border-radius:6px}
+.menuopts{display:grid;gap:10px;margin-top:18px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 16px}
+.opt b{font-size:18px}.opt span{font-size:14px;color:var(--dim)}
+.opt:hover{border-color:var(--red)}
+#endpop .box{max-width:520px;width:100%}
+#endpop .row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:10px;text-decoration:none;border:1.5px solid var(--ink)}
+.btn.primary{background:var(--ink);color:var(--bg)}
+#copybox2{width:100%;height:160px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1.5px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px}
+#tut{position:fixed;inset:0;z-index:30}
+#tut[hidden]{display:none}
+#tuthole{position:fixed;border:3px solid var(--red);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);transition:all .25s;pointer-events:none}
+#tutcap{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:min(620px,calc(100vw - 24px));background:var(--pn);border:2px solid var(--ink);border-radius:14px;padding:14px 18px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#tutcap.top{bottom:auto;top:16px}
+#tutcap h2{margin:2px 0 6px;font-size:22px}#tutcap p{margin:0 0 10px;font-size:16px}
+#tutcap .row{display:flex;flex-wrap:wrap;gap:8px}#tutcap .tx{margin-left:auto}
+</style>
+<div id="menu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="menuh"><div class="box menubox"><span class="slab">NM 9.8</span><h2 id="menuh">Near Mint</h2><p class="dim" style="margin:0">Hype the collectibles, time the market, make a killing.</p>
+<div class="menuopts"><button class="opt" data-a="m-bots"><b>Play against bots</b><span>You against 2–4 computer players</span></button><button class="opt" data-a="m-room"><b>Start a room</b><span>Host or join an online game with friends</span></button><button class="opt" data-a="m-tut"><b>Watch a tutorial</b><span>18 short steps that walk through a turn</span></button></div></div></div>
+<div id="endpop" class="overlay" hidden role="dialog" aria-modal="true"><div class="box" id="endbox"></div></div>
+<div id="tut" hidden><div id="tuthole"></div><div id="tutcap" role="dialog" aria-live="polite"></div></div>
+
+<script src="peerjs.min.js"></script>
+<script>
+{
+const TYPES=[{n:'Big Headz',c:'#e4572e'},{n:'Stuffy Wuffy',c:'#c2397f'},{n:'Monstermon',c:'#0f8586'},{n:'Yukk-Yukks',c:'#8d6418'}];
+const DEF={gen:[4,3,2,1],cf:[7,2,0,0],cfMin:2,win:3,tc:2,ts:1,hot1:1,hot2:2,pip5:2,cash:5,np:4,hands:2,gc:6,drop:1,v:6},LIM=8;
+const clone=o=>JSON.parse(JSON.stringify(o));
+function loadSet(){try{const o=JSON.parse(localStorage.getItem('nearmint-settings')||'null');if(o){if(!o.v){o.hands=2}if((o.v||0)<3){o.gc=o.gc||5;o.v=3}if(o.v<4){o.cc=null;o.drop=1;o.v=4}if(o.v<5){if(o.cf&&o.cf[1]===4)o.cf[1]=2;o.v=5}if(o.v<6){o.gc=6;delete o.cc;if(o.win===2)o.win=3;o.v=6}return Object.assign(clone(DEF),o)}}catch(e){}return clone(DEF)}
+let SET=loadSet();
+const saveSet=()=>{try{localStorage.setItem('nearmint-settings',JSON.stringify(SET))}catch(e){}};
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const hypeOf=v=>v<=0?0:v<=3?1:v<=7?2:v<=9?3:4;
+const nextCost=v=>v<=3?4-v:v<=7?8-v:v<=9?10-v:SET.pip5;
+const wrap=s=>{const m=2*LIM+1;return((s+LIM)%m+m)%m-LIM};
+const cn=c=>c.j?'the joker':`${TYPES[c.s].n} ${c.v}`;
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+let S=null,ui={};
+const rank=t=>S.score.filter(x=>x>=S.score[t]).length;
+const gPrice=t=>SET.gen[rank(t)-1];
+const cVal=t=>SET.cf[rank(t)-1];
+const cBuy=t=>Math.max(SET.cfMin,cVal(t));
+const bonus=t=>S.score[t]>=7?SET.hot2:S.score[t]>=5?SET.hot1:0;
+let SIM=false;
+let REC=null,PAUSE=true;
+const log=(m,h)=>{if(SIM)return;S.log.unshift({m,h});if(S.log.length>120)S.log.pop();if(REC)REC.lines.push((h===2?'\n':'')+m)};
+const code=c=>c.j?'J':'BSMY'[c.s]+c.v;
+const localNow=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
+const recE=e=>{if(SIM||!REC)return;e.seq=REC.events.length;e.hand=S.handNo;e.trick=S.inHand;REC.events.push(e)};
+function snap(){return{hype:[...S.score],rank:TYPES.map((_,t)=>rank(t)),price:TYPES.map((_,t)=>gPrice(t)),fakeBuy:TYPES.map((_,t)=>cBuy(t)),fakeValue:TYPES.map((_,t)=>cVal(t)),market:S.mkt.map(m=>({left:m.n})),players:S.players.map(p=>({cash:p.cash,own:p.own.map(o=>({g:o.g,c:o.c})),items:worth(p)-p.cash,worth:worth(p),cards:p.hand.length,joker:p.joker}))}}
+function boardLine(){const b=snap();return'  Board: '+TYPES.map((T,t)=>`${T.n} ${b.hype[t]} (#${b.rank[t]}, $${b.price[t]}, fake $${b.fakeBuy[t]}/$${b.fakeValue[t]}, ${b.market[t].left} left)`).join(' · ')+'\n  Players: '+S.players.map((p,i)=>`${p.name} $${b.players[i].cash} cash + $${b.players[i].items} items = $${b.players[i].worth} [${p.own.map((o,t)=>o.g+o.c?`${TYPES[t].n} ${o.g}${o.c?'+'+o.c+'f':''}`:'').filter(Boolean).join(', ')||'no items'}]`).join(' · ')}
+
+const curP=()=>(S.trick.l+S.trick.i)%S.n;
+const vb=(i,w)=>S.players[i]&&S.players[i].name==='You'?w:w+'s';
+let ME=0;
+const NET={role:null,peer:null,code:'',seats:[],started:false,host:null,lobby:null,np:4};
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean=x=>String(x||'').replace(/[<>&"'`]/g,'').trim().slice(0,16)||'Player';
+function move(t,d){const o=S.score[t],n=wrap(o+d);S.score[t]=n;if((d>0&&n<o)||(d<0&&n>o))S.st.wrap++;if(d>0&&n<o)return` ${TYPES[t].n} got tired and wrapped to ${n}.`;if(d<0&&n>o)return` ${TYPES[t].n} turned ironically cool and wrapped to ${n}.`;return''}
+const vbn=(p,w)=>p.name==='You'?w:w+'s';
+const resetUi=()=>{ui={id:null,mode:'play',boost:0,pip:false,change:false,t:0,g:0,c:0,dbl:false,combo:false,id2:null,boost2:0,pip2:false}};
+
+function newGame(cfg){
+  const n=cfg?cfg.seats.length:Math.min(5,Math.max(3,SET.np|0));
+  const gc=Math.max(1,SET.gc|0);
+  S={n,players:[],score:[0,0,0,0],mkt:TYPES.map(()=>({n:gc})),handNo:0,trickNo:0,inHand:0,log:[],over:false,pending:null};
+  if(!SIM)REC={format:'near-mint-record',version:2,rules:'Shared pile per item, buyer picks genuine or counterfeit; hype track -8 to 8; no market crashes; every item in a sale sells at one price, then hype drops; double action allows any two trick cards (only same-suit values add together) or two cards combined into one purchase or sale; bots version 2',started:localNow(),date:longDate(),settings:clone(SET),items:TYPES.map((T,i)=>({code:'BSMY'[i],name:T.n})),cardCodes:'Letter = item suit (B Big Headz, S Stuffy Wuffy, M Monstermon, Y Yukk-Yukks), number = value, J = joker',players:[],events:[],lines:[],final:null};
+  S.st={tricks:0,hot:0,leadCh:0,top:-1,wrap:0,trend:0,boost:0,pip:0,dbl:0,combo:0,two:0,boosts:0,up:[0,0,0,0,0,0],buyG:0,buyC:0,sold:0};
+  S.handsTotal=Math.max(1,SET.hands||2);
+  const names=cfg?cfg.seats.map(x=>x.name):['You','Mo','Priya','Dee','Sal'];
+  for(let i=0;i<n;i++){const own=TYPES.map(()=>({g:0,c:0}));const avail=[0,1,2,3].filter(x=>S.mkt[x].n>0);const t=avail.length?avail[rnd(avail.length)]:rnd(4);if(avail.length){S.mkt[t].n--;own[t].g++}S.players.push({name:names[i],bot:SIM||(cfg?cfg.seats[i].bot:i>0),cash:SET.cash,hand:[],own,joker:'ready',started:false,first:t})}
+  log(`New game with ${n} players. Market: ${gc} copies of each item.`,1);
+  log('Starting items: '+S.players.map(p=>`${p.name} ${TYPES[p.first].n}`).join(', ')+'.');
+  S.inc=S.players.map(()=>({trick:0,sale:0}));S.setSnap=clone(SET);
+  if(REC&&!SIM){REC.players=S.players.map((p,i)=>({seat:i+1,name:p.name,bot:p.bot,startItem:TYPES[p.first].n}));REC.startBoard=snap()}
+  S.firstLeader=rnd(n);startHand(S.firstLeader);
+}
+function startHand(l){
+  S.handNo++;S.inHand=0;const deck=[];let id=0;
+  for(let s=0;s<4;s++)for(let v=1;v<=10;v++)deck.push({s,v,id:'c'+S.handNo+'-'+id++});
+  shuffle(deck);const per=Math.floor(40/S.n);
+  S.players.forEach((p,i)=>{p.hand=deck.slice(i*per,(i+1)*per).sort((a,b)=>a.s-b.s||a.v-b.v)});
+  S.players[l].started=true;
+  recE({e:'deal',leader:l,hands:S.players.map(p=>p.hand.map(code))});
+  if(REC&&!SIM)REC.lines.push(`\nHand ${S.handNo} deal (all hands): `+S.players.map(p=>`${p.name}: ${p.hand.map(code).join(' ')}`).join(' | '));
+  log(`Hand ${S.handNo} of ${S.handsTotal}: ${plural(per,'card')} each. ${S.players[l].name} ${vb(l,'lead')}.`,1);
+  startTrick(l);
+}
+function startTrick(l){S.trick={l,i:0,plays:[],side:[],trend:null,changes:0,done:false,winner:null};S.inHand++;log(`Trick ${S.inHand} of hand ${S.handNo}: ${S.players[l].name} ${vb(l,'lead')}.`,2);step()}
+function step(){
+  const t=S.trick;
+  while(t.i<S.n&&S.players[curP()].hand.length===0)t.i++;
+  if(t.i>=S.n){resolve();return}
+  const pi=curP(),p=S.players[pi];p.dbl=false;p.second=false;p.firstPlay=null;
+  if(SIM){S.pending=pi;return}
+  resetUi();render();
+  if(p.bot)setTimeout(()=>bot(pi),750);
+}
+
+function check(pi,a){
+  const p=S.players[pi],t=S.trick;
+  const card=p.hand.find(c=>c.id===a.id);
+  if(!card)return{err:'Pick a card from your hand.',cost:0};
+  const boost=a.boost||0;let cost=boost;
+  if(card.j&&a.type!=='play')return{err:'The joker can only be played to the trick.',cost};
+  if(card.j&&boost)return{err:'The joker can’t be boosted.',cost};
+  if(!card.j&&card.v+boost>10)return{err:'A card can’t go above 10.',cost};
+  const v=card.j?0:card.v+boost;
+  if(a.pip){if(v!==10)return{err:'Only a 10 can buy a fifth pip.',cost};cost+=SET.pip5}
+  let cap2=0;
+  if(a.id2){
+    const k=p.hand.find(c=>c.id===a.id2&&c.id!==a.id),b2=a.boost2||0;
+    if(a.type==='play'||p.joker!=='ready'||p.second)return{err:'You can’t combine two cards right now.',cost};
+    if(!k||k.j)return{err:'Pick a second card to combine.',cost};
+    if(k.v+b2>10)return{err:'A card can’t go above 10.',cost};
+    cost+=b2;if(a.pip2){if(k.v+b2!==10)return{err:'Only a 10 can buy a fifth pip.',cost};cost+=SET.pip5}
+    cap2=hypeOf(k.v+b2)+(a.pip2?1:0);
+  }
+  if(a.type==='play'){
+    if(a.change){if(t.trend===null||card.j||card.s===t.trend)return{err:'There’s no trend to change.',cost};cost+=SET.tc+t.changes*SET.ts}
+  }else{
+    const cap=hypeOf(v)+(a.pip?1:0)+cap2,q=(a.g||0)+(a.c||0);
+    if(q<1)return{err:'Choose at least one item.',cost};
+    if(q>cap)return{err:`${a.id2?'These cards move':'This card moves'} at most ${plural(cap,'item')}.`,cost};
+    if(a.type==='buy'){
+      if(S.trickNo===0)return{err:'No buying during the first trick of the game.',cost};
+      if(q>S.mkt[a.t].n)return{err:'The market doesn’t have that many.',cost};
+      cost+=a.g*gPrice(a.t)+a.c*cBuy(a.t);
+    }else if(a.g>p.own[a.t].g||a.c>p.own[a.t].c)return{err:'You don’t own that many.',cost};
+  }
+  if(cost>p.cash)return{err:`That costs $${cost} and ${pi!==ME?p.name+' has':'you have'} $${p.cash}.`,cost};
+  return{err:null,cost};
+}
+
+const noCombo=()=>{ui.combo=false;ui.id2=null;ui.boost2=0;ui.pip2=false;ui.g=Math.min(ui.g,5);ui.c=Math.min(ui.c,5)};
+// the move the player has set up in the panel
+const uiMove=()=>{const a={type:ui.mode,id:ui.id,boost:ui.boost,pip:ui.pip,change:ui.change,t:ui.t,g:ui.g,c:ui.c};if(ui.combo&&ui.mode!=='play'){a.id2=ui.id2||'none';a.boost2=ui.boost2;a.pip2=ui.pip2}return a};
+function apply(pi,a){
+  const p=S.players[pi],t=S.trick,card=p.hand.find(c=>c.id===a.id);
+  const pre={cash:p.cash,hype:[...S.score],trend:t.trend,changes:t.changes,price:a.t!=null?{g:gPrice(a.t),fakeBuy:cBuy(a.t),fakeValue:cVal(a.t)}:null,dbl:!!p.dbl,second:!!p.second};
+  const r=apply0(pi,a);
+  if(REC&&!SIM){const v=card.j?0:card.v+(a.boost||0),x=a.pip&&v===10?1:0,pl=t.plays.filter(q=>q.p===pi&&q.suit===(card.j?null:card.s)).pop();
+    const e={e:'action',p:pi,name:p.name,kind:card.j?'joker':a.type,card:code(card),base:card.j?0:card.v,boost:a.boost||0,pip:!!x,value:v,pips:card.j?0:hypeOf(v)+x,cashBefore:pre.cash,cashAfter:p.cash,hypeBefore:pre.hype,hypeAfter:[...S.score],doubleAction:a.id2?'combined':pre.dbl?(pre.second?'second':'first'):null,cardsLeft:p.hand.length};
+    if(a.type==='play'&&!card.j){e.trendBefore=pre.trend==null?null:TYPES[pre.trend].n;e.trendAfter=t.trend==null?null:TYPES[t.trend].n;e.paidTrendChange=t.changes>pre.changes;e.strength=pl?pl.str:v+x}
+    if(a.type!=='play'){if(a.id2){const k=t.side[t.side.length-1].card2;e.card2='BSMY'[k.s]+(k.v-(a.boost2||0));e.boost2=a.boost2||0;e.pip2=!!k.x;e.pips+=hypeOf(k.v)+k.x}e.item=TYPES[a.t].n;e.genuine=a.g;e.counterfeit=a.c;e.pricesBefore=pre.price}
+    recE(e)}
+  return r;
+}
+function apply0(pi,a){
+  const p=S.players[pi],t=S.trick,card=p.hand.find(c=>c.id===a.id);
+  p.hand=p.hand.filter(c=>c!==card);
+  const boost=a.boost||0;p.cash-=boost;S.st.boost+=boost+(a.pip?SET.pip5:0);
+  const v=card.j?0:card.v+boost,x=a.pip&&v===10?1:0;if(x){p.cash-=SET.pip5;S.st.pip++}
+  if(!card.j&&(boost||x)){S.st.boosts++;for(let h=hypeOf(card.v)+1;h<=hypeOf(v)+x;h++)S.st.up[h]++}
+  const bt=(boost?` boosted to ${v} for $${boost}`:'')+(x?` with a fifth pip for $${SET.pip5}`:'');
+  const nm=card.j?'the joker':`${TYPES[card.s].n} ${card.v}${bt}`;
+  if(a.type==='play'){
+    if(card.j){p.joker='spent';t.plays.push({p:pi,cards:[{j:true}],suit:null,str:0});log(`${p.name} played the joker (no value).`);return null}
+    const c2={s:card.s,v,x};// two cards of one suit combine; two different suits stand as separate plays
+    let pl=p.firstPlay,msg=`${p.name} played ${nm}`;
+    if(pl)S.st.two++;
+    if(pl&&pl.suit===card.s){pl.cards.push(c2);pl.str+=v+x;msg+=` alongside it (combined strength ${pl.str})`}else{pl={p:pi,cards:[c2],suit:card.s,str:v+x};t.plays.push(pl);p.firstPlay=pl}
+    if(t.trend===null){t.trend=card.s;msg+=`, setting ${TYPES[card.s].n} as the trend`}
+    else if(a.change){const c=SET.tc+t.changes*SET.ts;p.cash-=c;t.changes++;S.st.trend++;t.trend=card.s;msg+=` and paid $${c} to make ${TYPES[card.s].n} the trend`}
+    log(msg+'.');return null;
+  }
+  const T=TYPES[a.t],m=S.mkt[a.t],o=p.own[a.t];let card2=null,nm2='';
+  if(a.id2){const k=p.hand.find(c=>c.id===a.id2),b2=a.boost2||0,v2=k.v+b2,x2=a.pip2&&v2===10?1:0;
+    p.hand=p.hand.filter(c=>c!==k);p.cash-=b2+(x2?SET.pip5:0);S.st.boost+=b2+(x2?SET.pip5:0);S.st.pip+=x2;S.st.combo++;
+    if(b2||x2){S.st.boosts++;for(let h=hypeOf(k.v)+1;h<=hypeOf(v2)+x2;h++)S.st.up[h]++}
+    card2={s:k.s,v:v2,x:x2};nm2=` and ${TYPES[k.s].n} ${k.v}${b2?` boosted to ${v2} for $${b2}`:''}${x2?` with a fifth pip for $${SET.pip5}`:''} together`}
+  t.side.push({p:pi,card:{s:card.s,v,x},card2,kind:a.type,t:a.t,q:a.g+a.c});
+  if(a.type==='buy'){
+    const cost=a.g*gPrice(a.t)+a.c*cBuy(a.t);p.cash-=cost;S.st.buyG+=a.g;S.st.buyC+=a.c;m.n-=a.g+a.c;o.g+=a.g;o.c+=a.c;
+    const parts=[];if(a.g)parts.push(a.g+' genuine');if(a.c)parts.push(a.c+' counterfeit');
+    let msg=`${p.name} used ${nm}${nm2} to buy ${parts.join(' and ')} ${T.n} for $${cost}.`;
+    if(m.n===0)msg+=` That was the last ${T.n} in the market: hype +1.`+move(a.t,1);
+    log(msg);
+    return null;
+  }
+  const q=a.g+a.c,got=a.g*(gPrice(a.t)+bonus(a.t))+a.c*(cVal(a.t)+bonus(a.t));o.g-=a.g;o.c-=a.c;m.n+=q;const msg=move(a.t,-SET.drop*q);
+  p.cash+=got;S.inc[pi].sale+=got;S.st.sold+=a.g+a.c;
+  log(`${p.name} used ${nm}${nm2} to sell ${[a.g?a.g+' genuine':'',a.c?a.c+' counterfeit':''].filter(Boolean).join(' and ')} ${T.n} for $${got}. Hype −${SET.drop*q}.`+msg);
+  return null;
+}
+
+function act(pi,a){
+  const p=S.players[pi];if(a.id2){p.dbl=true;p.second=true;p.joker='used'}apply(pi,a);render();
+    if(p.dbl&&!p.second&&p.hand.length){p.second=true;ui.id=null;ui.boost=0;ui.pip=false;ui.g=0;ui.c=0;ui.change=false;ui.dbl=false;if(SIM){S.pending=pi;return}render();if(p.bot)setTimeout(()=>bot(pi),750);return}
+    if(p.dbl&&p.joker==='used'){S.st.dbl++;p.joker='hand';p.hand.push({j:true,id:'J'+pi});log(`${p.name} used the once-per-game double action and took the joker into hand.`)}
+    S.trick.i++;step();
+}
+
+function resolve(){
+  const t=S.trick;t.done=true;
+  if(t.trend===null){log('No influencer cards were played, so nobody won this trick.')}
+  else{
+    let w=null;for(const pl of t.plays)if(pl.suit===t.trend&&(!w||pl.str>w.str))w=pl;
+    t.winner=w.p;S.players[w.p].cash+=SET.win;S.inc[w.p].trick+=SET.win;
+    log(`${S.players[w.p].name} won the trick with strength ${w.str} and earned $${SET.win}.`,1);
+    const sums=[0,0,0,0];for(const pl of t.plays)if(pl.suit!==null)for(const c of pl.cards)sums[pl.suit]+=hypeOf(c.v)+(c.x||0);
+    const parts=[];let extra='';
+    sums.forEach((h,s)=>{if(!h)return;const d=s===t.trend?h:-h;extra+=move(s,d);parts.push(`${TYPES[s].n} ${d>0?'+':'−'}${Math.abs(d)}`)});
+    log('Hype: '+parts.join(', ')+'.'+extra);
+  }
+  if(REC&&!SIM){const sums=[0,0,0,0];t.plays.forEach(pl=>{if(pl.suit!==null)pl.cards.forEach(c=>sums[pl.suit]+=hypeOf(c.v)+(c.x||0))});
+    recE({e:'trick',leader:t.l,trend:t.trend==null?null:TYPES[t.trend].n,winner:t.winner,winnerName:t.winner==null?null:S.players[t.winner].name,paidTrendChanges:t.changes,plays:t.plays.map(pl=>({p:pl.p,cards:pl.cards.map(c=>c.j?'J':'BSMY'[c.s]+c.v+(c.x?'+':'')),suit:pl.suit==null?null:TYPES[pl.suit].n,strength:pl.str})),sideActions:t.side.map(x=>({p:x.p,kind:x.kind,card:'BSMY'[x.card.s]+x.card.v,card2:x.card2?'BSMY'[x.card2.s]+x.card2.v:null,item:TYPES[x.t].n,qty:x.q})),hypeFromCards:TYPES.map((_,i)=>i===t.trend?sums[i]:-sums[i]),board:snap()});
+    REC.lines.push(boardLine())}
+  S.trickNo++;S.st.tricks++;if(S.score.some(x=>x>=5))S.st.hot++;
+  const tp=S.score.indexOf(Math.max(...S.score));if(S.st.top>=0&&tp!==S.st.top)S.st.leadCh++;S.st.top=tp;
+  render();
+  if(NET.role==='host'&&NET.started&&!SIM){const n=S.trickNo,g=S;setTimeout(()=>{if(S===g&&S.trick.done&&S.trickNo===n&&!S.over)nextTrick()},6000)}
+}
+function nextTrick(){
+  const t=S.trick;if(!t.done||S.over)return;
+  if(S.players.every(p=>p.hand.length===0)){endHand();return}
+  startTrick(t.winner??t.l);
+}
+function endHand(){
+  if(S.handNo>=S.handsTotal){endGame();return}
+  const L=S.trick.l,n=S.n,itemVal=i=>worth(S.players[i])-S.players[i].cash,rev=i=>((L-i+n)%n)||n;
+  const c=S.players.map((_,i)=>i).sort((a,b)=>S.players[a].cash-S.players[b].cash||itemVal(a)-itemVal(b)||rev(a)-rev(b));
+  const p0=S.players[c[0]],p1=S.players[c[1]];
+  const why=p1&&p1.cash===p0.cash?(itemVal(c[1])===itemVal(c[0])?' (tied on cash and items, so the tie goes to the next player in reverse turn order from the last trick’s leader)':' (tied on cash, with the lowest-value items)'):'';
+  recE({e:'handEnd',nextLeader:c[0],nextLeaderName:p0.name,tiebreak:why?why.replace(/^ \(|\)$/g,''):null,board:snap()});
+  log(`${p0.name} has the least cash${why} and ${vbn(p0,'lead')} the next hand.`);
+  startHand(c[0]);
+}
+const worth=p=>p.cash+p.own.reduce((s,o,t)=>s+o.g*gPrice(t)+o.c*cVal(t),0);
+function endGame(){
+  S.over=true;const top=Math.max(...TYPES.map((_,t)=>gPrice(t)));
+  S.final=S.players.map((p,i)=>({i,name:p.name,cash:p.cash,items:worth(p)-p.cash,total:worth(p),top:p.own.reduce((s,o,t)=>s+(gPrice(t)===top?o.g+o.c:0),0)})).sort((a,b)=>b.total-a.total||b.top-a.top);
+  if(REC&&!SIM){REC.final=S.final.map((r,k)=>({place:k+1,seat:r.i+1,name:r.name,cash:r.cash,items:r.items,total:r.total}));REC.finalBoard=snap();REC.finished=localNow();saveRec(REC)}
+  log(`Game over. ${S.final[0].name} ${vb(S.final[0].i,'win')} with $${S.final[0].total}.`,1);render();
+}
+
+/* Computer players weigh every legal move by where it would leave the track, their own items and
+   their rivals' items. They only use what a person at the table can see, plus their own hand.
+   BW holds the weights, tuned by having versions of the bot play each other. */
+const BW=[.31,.52,.19,.8,0,2.3,3.9,3.3,.28,.46,.084,1.08,.49,.27,.65,1.9,.55,.4,11];
+function bot(pi){
+  if(PAUSE&&!SIM)return;
+  if(S.over||S.trick.done||curP()!==pi)return;
+  const p=S.players[pi],t=S.trick,W=p.w||BW,n=S.n;
+  if(p.plan){const a=p.plan;p.plan=null;if(p.second&&!check(pi,a).err){act(pi,a);return}}
+  const jk=p.hand.find(c=>c.j),normal=p.hand.filter(c=>!c.j).sort((a,b)=>a.v-b.v);
+  if(!normal.length){act(pi,{type:'play',id:jk.id});return}
+  const left=n-1-t.i,T=p.hand.length-1+(S.handsTotal-S.handNo)*Math.floor(40/n),f=Math.min(1,T/W[18]);
+  const pips=[0,0,0,0];normal.forEach(c=>pips[c.s]+=hypeOf(c.v));
+  const others=TYPES.map((_,i)=>{let g=0,c=0;S.players.forEach((q,j)=>{if(j!==pi){g+=q.own[i].g;c+=q.own[i].c}});const k=W[12]/(n-1);return{g:g*k,c:c*k}});
+  const bo=z=>z>=7?SET.hot2:z>=5?SET.hot1:0;
+  // what holding these items is worth with the track at sc: today's price plus the chance to sell higher later
+  const hold=(sc,g,c)=>{let v=0;for(let i=0;i<4;i++){const G=g[i]-others[i].g,C=c[i]-others[i].c;if(!G&&!C)continue;
+    const z=sc[i];let r=-1;for(let j=0;j<4;j++)if(sc[j]>=z)r++;
+    let e=bo(z)*W[4]+(z<-3?(-3-z)*W[8]:0)-(z>5?(z-5)*W[9]:0);
+    v+=G*(SET.gen[r]+f*(W[r]+e))+C*(SET.cf[r]+f*((r===0?W[5]*.4:W[4+r])+e*W[11]));
+    if(z<5)v+=f*pips[i]*W[10]*(g[i]+c[i]*W[11])}
+    return v};
+  const own=p.own,g0=own.map(o=>o.g),c0=own.map(o=>o.c);
+  const sums=[0,0,0,0];t.plays.forEach(pl=>{if(pl.suit!==null)pl.cards.forEach(c=>sums[pl.suit]+=hypeOf(c.v)+(c.x||0))});
+  // the track after this trick, averaged over the players still to act adding nothing or a little to the trend
+  const after=(sc,trend,ss,g,c)=>{if(trend===null)return hold(sc,g,c);let v=0;
+    for(const ex of left?[0,left]:[0]){const s2=sc.map((z,i)=>{const h=ss[i]+(i===trend?ex:0);return h?wrap(z+(i===trend?h:-h)):z});v+=hold(s2,g,c)*(left?(ex?W[14]:1-W[14]):1)}return v};
+  const top=s=>t.plays.reduce((m,x)=>x.suit===s?Math.max(m,x.str):m,0);
+  const winP=(s,trend,str)=>s===trend&&str>top(s)?SET.win*(left?Math.pow(Math.min(1,str/10.5),left*W[15]):1):0;
+  const wear=c=>c.v*W[13],chg=SET.tc+t.changes*SET.ts,cash=p.cash;
+  const none=after(S.score,t.trend,sums,g0,c0);
+  let best={v:-1e9,a:null},plays=[];
+  const add=(L,v,a,x)=>{const o={v:v+(SIM&&!W[17]?0:Math.random()*W[17]),a,x};L.push(o);return o};
+  // one card to the trick
+  for(const c of normal){
+    const bs=[[0,false]];let v=c.v;while(v<10){const k=nextCost(v);v+=k;if(v-c.v<=4)bs.push([v-c.v,false])}if(c.v>=8)bs.push([10-c.v,true]);
+    const m=top(c.s);if(m>=c.v&&m<10&&m+1-c.v<=4)bs.push([m+1-c.v,false]);
+    for(const [b,x] of bs)for(const ch of [false,true]){
+      if(ch&&(t.trend===null||c.s===t.trend))continue;
+      const cost=b+(x?SET.pip5:0)+(ch?chg:0);if(cost>cash)continue;
+      const tr=t.trend===null||ch?c.s:t.trend,ss=[...sums];ss[c.s]+=hypeOf(c.v+b)+(x?1:0);
+      let str=c.v+b+(x?1:0);if(p.second&&p.firstPlay&&p.firstPlay.suit===c.s)str+=p.firstPlay.str;
+      add(plays,after(S.score,tr,ss,g0,c0)+winP(c.s,tr,str)-cost-wear(c),{type:'play',id:c.id,boost:b,pip:x,change:ch},cost);
+    }
+  }
+  if(jk)add(plays,none,{type:'play',id:jk.id},0);
+  // cheapest card (or pair) that moves k items
+  const one=[],two=[];const put=(L,k,o)=>{if(!L[k]||o.c<L[k].c)L[k]=o};
+  for(const c of normal){let v=c.v,b=0;put(one,hypeOf(v),{c:wear(c),pay:0,a:{id:c.id}});
+    if(v<10){b=nextCost(v);v+=b;if(b<=2)put(one,hypeOf(v),{c:wear(c)+b,pay:b,a:{id:c.id,boost:b}})}else put(one,5,{c:wear(c)+SET.pip5,pay:SET.pip5,a:{id:c.id,pip:true}})}
+  const dbl=p.joker==='ready'&&!p.second&&normal.length>=2;
+  if(dbl)for(let i=0;i<normal.length;i++)for(let j=i+1;j<normal.length;j++)put(two,hypeOf(normal[i].v)+hypeOf(normal[j].v),{c:wear(normal[i])+wear(normal[j]),pay:0,a:{id:normal[i].id,id2:normal[j].id}});
+  const mover=(L,q)=>{let b=null;for(let k=q;k<L.length;k++)if(L[k]&&(!b||L[k].c<b.c))b=L[k];return b};
+  const market=[],big=[];
+  for(let i=0;i<4;i++){
+    const gp=gPrice(i)+bonus(i),cp=cVal(i)+bonus(i),o=own[i],N=o.g+o.c;
+    for(let q=1;q<=N;q++){const cf=cp>gp?Math.min(o.c,q):Math.max(0,q-o.g),ge=q-cf,got=ge*gp+cf*cp;if(!got)continue;
+      const sc=[...S.score];sc[i]=wrap(sc[i]-SET.drop*q);const g=[...g0],c=[...c0];g[i]-=ge;c[i]-=cf;const v=after(sc,t.trend,sums,g,c)+got;
+      for(const [L,M] of [[one,market],[two,big]]){const m=mover(L,q);if(m&&m.pay<=cash&&(L===one||q>5||!mover(one,q)))add(M,v-m.c,{type:'sell',t:i,g:ge,c:cf,...m.a},m.pay-got).i=i}}
+    if(S.trickNo>0)for(const fake of [false,true]){const pr=fake?cBuy(i):gPrice(i);
+      for(let q=1;q<=Math.min(S.mkt[i].n,Math.floor(cash/pr));q++){const g=[...g0],c=[...c0];fake?c[i]+=q:g[i]+=q;const sc=[...S.score];if(q===S.mkt[i].n)sc[i]=wrap(sc[i]+1);
+        const v=after(sc,t.trend,sums,g,c)-q*pr;
+        for(const [L,M] of [[one,market],[two,big]]){const m=mover(L,q);if(m&&m.pay+q*pr<=cash&&(L===one||!mover(one,q)))add(M,v-m.c,{type:'buy',t:i,g:fake?0:q,c:fake?q:0,...m.a},m.pay+q*pr).i=i}}}
+  }
+  plays.sort((a,b)=>b.v-a.v);market.sort((a,b)=>b.v-a.v);
+  best=market.length&&market[0].v>plays[0].v?market[0]:plays[0];
+  // the once-per-game double action: use it when two moves together beat the best single move by enough
+  if(dbl){
+    let d={v:-1e9};const take=(v,a,b)=>{if(v>d.v)d={v,a,b}};
+    for(const m of big)take(m.v,m.a,null);
+    for(const m of market.slice(0,4)){
+      const q=plays.find(x=>x.a.id!==m.a.id&&(!jk||x.a.id!==jk.id)&&x.x+Math.max(0,m.x)<=cash);if(q)take(m.v+q.v-none,m.a,q.a);
+      const k=market.find(x=>x.a.id!==m.a.id&&x.i!==m.i&&x.x+Math.max(0,m.x)<=cash);if(k)take(m.v+k.v-none,m.a,k.a);
+    }
+    for(const c1 of normal)for(const c2 of normal){
+      if(c1===c2||(t.trend!==null&&c1.v>c2.v))continue;
+      const ss=[...sums];ss[c1.s]+=hypeOf(c1.v);ss[c2.s]+=hypeOf(c2.v);const same=c1.s===c2.s;
+      const ways=t.trend===null?[[c1.s,0]]:[[t.trend,0]];if(t.trend!==null&&cash>=chg){if(c1.s!==t.trend)ways.push([c1.s,1]);if(c2.s!==t.trend&&!same)ways.push([c2.s,2])}
+      for(const [tr,w] of ways){
+        const win=same?winP(c1.s,tr,c1.v+c2.v):Math.max(winP(c1.s,tr,c1.v),winP(c2.s,tr,c2.v));
+        const v=after(S.score,tr,ss,g0,c0)+win-(w?chg:0)-wear(c1)-wear(c2);
+        if(v>d.v)take(v,{type:'play',id:c1.id,change:w===1},{type:'play',id:c2.id,change:w===2});
+      }
+    }
+    if(d.a&&d.v-best.v>W[16]*Math.min(1,p.hand.length/4)){if(!d.a.id2){p.dbl=true;p.joker='used';p.plan=d.b}act(pi,d.a);return}
+  }
+  act(pi,best.a);
+}
+
+function cardHTML(c,o={}){
+  if(c.j)return`<${o.btn?'button':'div'} class="card joker ${o.sel?'sel':''}" ${o.btn?`data-a="card" data-id="${c.id}" aria-label="Joker"`:''}><span class="cb" style="background:var(--ink);color:var(--bg)">Joker</span><span class="cv">★</span><span class="ch">no value</span></${o.btn?'button':'div'}>`;
+  const T=TYPES[c.s],v=o.v??c.v,x=o.x??c.x??0,h=hypeOf(v)+x,nc=x?null:nextCost(v),tag=o.btn?'button':'div';
+  return`<${tag} class="card ${o.sel?'sel':''} ${o.side?'side':''}" style="--sc:${T.c}" ${o.btn?`data-a="card" data-id="${c.id}" aria-label="${T.n} ${v}"`:''}><span class="cb">${T.n}</span><span class="cv">${v}${x?'+':''}</span><span class="pips">${'<i></i>'.repeat(h)}</span><span class="ch">${nc?`+$${nc} for ${h+1} pips`:'max'}</span></${tag}>`;
+}
+function renderTrack(){
+  const tok=sp=>TYPES.map((T,i)=>S.score[i]===sp?`<span class="tok" style="background:${T.c}" title="${T.n}">${T.n[0]}</span>`:'').join('');
+  const cell=(sp,cls,col)=>`<div class="cell ${cls} ${sp>=7?'hot2':sp>=5?'hot1':''}" style="${col?`grid-column:${col}`:''}"><b>${sp}</b><div class="toks">${tok(sp)}</div></div>`;
+  let h=`<div class="bonus blank" style="grid-column:1/6"></div><div class="bonus" style="grid-column:6/8">+$${SET.hot1}</div><div class="bonus" style="grid-column:8/10">+$${SET.hot2}</div>`;
+  h+=cell(0,'zero',0);
+  for(let sp=1;sp<=LIM;sp++)h+=cell(sp,'up',sp+1);
+  for(let sp=-1;sp>=-LIM;sp--)h+=cell(sp,'down',-sp+1);
+  $('track').innerHTML=h;
+  $('hotlegend').textContent=`Shaded spaces add a sale bonus per item sold: 5–6 +$${SET.hot1}, 7–8 +$${SET.hot2}.`;
+}
+function renderMarket(){
+  $('market').innerHTML=`<tr><th>Item</th><th>Hype</th><th>Rank</th><th>Genuine</th><th>Counterfeit buy / value</th><th>Copies left</th></tr>`+
+  TYPES.map((T,t)=>`<tr><td><span class="sw" style="--sc:${T.c}"></span><b>${T.n}</b></td><td>${S.score[t]}</td><td><span class="rk">${rank(t)}</span></td><td>$${gPrice(t)}</td><td>$${cBuy(t)} / $${cVal(t)}</td><td>${S.mkt[t].n}</td></tr>`).join('');
+}
+function renderPlayers(){
+  const t=S.trick;
+  $('players').innerHTML=S.players.map((p,i)=>`<div class="pl ${!t.done&&!S.over&&curP()===i?'on':''}"><div><b>${esc(p.name)}</b>${NET.started&&i===ME?' <span class="dim">(you)</span>':''}${NET.started&&p.bot?' <span class="dim">bot</span>':''}${i===t.l?'<span class="tag">lead</span>':''}<div class="dim">${plural(p.hand.length,'card')} · joker ${{ready:'ready',used:'in use',hand:'in hand',spent:'spent'}[p.joker]} · worth $${worth(p)}</div></div><div class="cash">$${p.cash}</div><div class="hold">${p.own.map((o,ty)=>o.g+o.c?`<span class="chip" style="--sc:${TYPES[ty].c}">${TYPES[ty].n} ${o.g}${o.c?` + ${o.c} fake`:''}</span>`:'').join('')||'<span class="dim">no items</span>'}</div></div>`).join('');
+}
+function renderTrick(){
+  const t=S.trick;
+  $('status').textContent=S.over?'Game over':`Hand ${S.handNo} of ${S.handsTotal} · trick ${S.inHand}`;
+  $('trickhead').innerHTML=`Trick ${S.inHand} <span class="dim">· ${S.players[t.l].name} ${vb(t.l,'lead')}</span> ${t.trend===null?'<span class="trend">No trend yet</span>':`<span class="trend"><span class="sw" style="--sc:${TYPES[t.trend].c}"></span>Trend: ${TYPES[t.trend].n}</span> <span class="dim">next change $${SET.tc+t.changes*SET.ts}</span>`}`;
+  $('trick').innerHTML=t.plays.length?t.plays.map(pl=>`<div class="play ${t.done&&t.winner===pl.p&&pl.suit===t.trend?'win':''}"><div class="cards">${pl.cards.map(c=>cardHTML(c,{v:c.v,x:c.x||0})).join('')}</div>${S.players[pl.p].name}${pl.cards.length>1?` (${pl.str})`:''}</div>`).join(''):'<p class="hint">No cards played yet.</p>';
+  $('side').innerHTML=t.side.map(x=>`${S.players[x.p].name} used ${TYPES[x.card.s].n} ${x.card.v}${x.card2?` and ${TYPES[x.card2.s].n} ${x.card2.v}`:''} sideways to ${x.kind} ${x.q} ${TYPES[x.t].n}`).join(' · ');
+}
+function renderHand(){
+  const me=S.players[ME],mine=!S.over&&!S.trick.done&&curP()===ME;
+  $('hand').innerHTML=me.hand.length?me.hand.map(c=>mine?cardHTML(c,{btn:1,sel:ui.id===c.id||(ui.combo&&ui.id2===c.id),v:c.j?c.v:ui.id===c.id?Math.min(10,c.v+ui.boost):ui.combo&&ui.id2===c.id?Math.min(10,c.v+ui.boost2):c.v,x:(ui.id===c.id&&ui.pip)||(ui.combo&&ui.id2===c.id&&ui.pip2)?1:0}):cardHTML(c)).join(''):'<p class="hint">Your hand is empty.</p>';
+}
+const stp=(k,val,label)=>`<div class="stp"><span>${label}</span><button data-a="inc" data-k="${k}" data-d="-1" aria-label="Less">−</button><b>${val}</b><button data-a="inc" data-k="${k}" data-d="1" aria-label="More">+</button></div>`;
+function renderPanel(){
+  const el=$('panel'),t=S.trick;
+  if(S.over){el.innerHTML=`<p class="big">Final scores</p><table class="mkt"><tr><th>Player</th><th>Cash</th><th>Items</th><th>Total</th></tr>${S.final.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>$${r.cash}</td><td>$${r.items}</td><td><b>$${r.total}</b></td></tr>`).join('')}</table><div class="go"><span></span>${NET.role==='guest'?'<button data-a="openend">Send feedback</button> <span class="hint">Waiting for the host to start another game.</span>':'<span class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button data-a="openend">Send feedback</button><button class="primary" data-a="new">Play again</button></span>'}</div>`;return}
+  if(t.done){const last=S.players.every(p=>p.hand.length===0);el.innerHTML=`<p class="big">${t.winner==null?'Nobody won this trick.':`${S.players[t.winner].name} won the trick (+$${SET.win}).`}</p><button class="primary" data-a="next">${last?(S.handNo>=S.handsTotal?'Final scoring':'Deal next hand'):'Next trick'}</button>${NET.started?'<span class="hint"> Starts automatically in a few seconds.</span>':''}`;return}
+  const pi=curP(),p=S.players[pi];
+  if(pi!==ME){el.innerHTML=`<p class="hint">${esc(p.name)} is deciding…</p>`;return}
+  if(ui.sent){el.innerHTML='<p class="hint">Sending your move…</p>';return}
+  const card=p.hand.find(c=>c.id===ui.id),a=uiMove(),r=check(ME,a),card2=ui.combo?p.hand.find(c=>c.id===ui.id2):null;
+  let h=`<p class="big">Your turn${p.second?': second action':''}</p><div class="modes">${[['play','Play to trick'],['buy','Buy items'],['sell','Sell items']].map(([m,l])=>`<button data-a="mode" data-m="${m}" class="${ui.mode===m?'on':''}">${l}</button>`).join('')}</div>`;
+  if(t.trend===null&&t.l!==0){const ld=S.players[t.l].name,sa=t.side.find(x=>x.p===t.l);if(sa)h+=`<p class="note">${ld} led by ${sa.kind==='buy'?'buying':'selling'}, so the first card played to this trick sets the trend.</p>`}
+  if(!card)h+=`<p class="hint">Pick a card from your hand below.</p>`;
+  else{
+    if(!card.j){const v=Math.min(10,card.v+ui.boost);if(card.v<10)h+=stp('boost',ui.boost,`Boost ${TYPES[card.s].n} ${card.v} to ${v}, ${plural(hypeOf(v)+(ui.pip?1:0),'pip')} ($1 per point)`);if(v===10)h+=`<label class="chk"><input type="checkbox" data-a="pip" ${ui.pip?'checked':''}> Pay $${SET.pip5} to give this 10 a fifth pip</label>`}
+    if(card2){const v=Math.min(10,card2.v+ui.boost2);if(card2.v<10)h+=stp('boost2',ui.boost2,`Boost ${TYPES[card2.s].n} ${card2.v} to ${v}, ${plural(hypeOf(v)+(ui.pip2?1:0),'pip')} ($1 per point)`);if(v===10)h+=`<label class="chk"><input type="checkbox" data-a="pip2" ${ui.pip2?'checked':''}> Pay $${SET.pip5} to give ${card2.v===10?'your second 10':'your second card'} a fifth pip</label>`}
+    if(ui.mode==='play'){
+      if(p.second&&p.firstPlay&&!card.j)h+=`<p class="hint">${p.firstPlay.suit===card.s?`Same suit as your first card, so they add up to strength ${p.firstPlay.str+Math.min(10,card.v+ui.boost)+(ui.pip?1:0)}.`:'Different suit from your first card, so each card counts on its own.'}</p>`;
+      if(t.trend===null)h+=`<p class="hint">${card.j?'The joker won’t set a trend.':'This card sets the trend.'}</p>`;
+      else if(!card.j&&card.s!==t.trend)h+=`<label class="chk"><input type="checkbox" data-a="chg" ${ui.change?'checked':''}> Pay $${SET.tc+t.changes*SET.ts} to make ${TYPES[card.s].n} the trend</label>`;
+    }else if(!card.j){
+      const cap=hypeOf(Math.min(10,card.v+ui.boost))+(ui.pip?1:0)+(card2?hypeOf(Math.min(10,card2.v+ui.boost2))+(ui.pip2?1:0):0),T=TYPES[ui.t];
+      h+=`<div class="items">${TYPES.map((T2,i)=>`<button data-a="item" data-t="${i}" class="${ui.t===i?'on':''}"><span class="sw" style="--sc:${T2.c}"></span>${T2.n}</button>`).join('')}</div><p class="hint">${card2?'Together, these cards move':'This card moves'} up to ${plural(cap,'item')} of one type.</p>`;
+      if(ui.mode==='buy')h+=stp('g',ui.g,`Genuine ${T.n} at $${gPrice(ui.t)} each`)+stp('c',ui.c,`Counterfeit ${T.n} at $${cBuy(ui.t)} each`)+`<p class="hint">${S.mkt[ui.t].n===1?'1 copy':S.mkt[ui.t].n+' copies'} left. You choose genuine or counterfeit for each one.</p>`;
+      else h+=stp('g',ui.g,`Sell genuine for $${gPrice(ui.t)+bonus(ui.t)} (you own ${p.own[ui.t].g})`)+stp('c',ui.c,`Sell counterfeit for $${cVal(ui.t)+bonus(ui.t)} (you own ${p.own[ui.t].c})`)+`<p class="hint">Everything sells at these prices. Then hype drops ${SET.drop} for each item sold.</p>`;
+    }
+  }
+  if(p.joker==='ready'&&!p.second&&p.hand.filter(c=>!c.j).length>=2)h+=`<label class="chk"><input type="checkbox" data-a="dbl" ${ui.dbl?'checked':''}> Use my once-per-game double action: use two cards this turn, then take the joker into my hand</label>`;
+  if(ui.dbl&&!p.second&&card&&!card.j)h+=ui.mode==='play'?'<p class="hint">After this card, you can play a second one, buy or sell. Two trick cards of the same suit add their values together.</p>':`<label class="chk"><input type="checkbox" data-a="combo" ${ui.combo?'checked':''}> Combine two cards into one bigger ${ui.mode==='buy'?'purchase':'sale'}. Leave this off to take two separate actions.</label>${ui.combo&&!card2?'<p class="hint">Now pick the second card from your hand.</p>':''}`;
+  h+=`<div class="go"><span>${r.err?`<em>${r.err}</em>`:`Cost: $${r.cost} · you have $${p.cash}`}</span><button class="primary" data-a="go" ${r.err?'disabled':''}>Confirm</button></div>`;
+  el.innerHTML=h;
+}
+function renderLog(){$('log').innerHTML=S.log.map(e=>`<li class="${e.h===2?'tk':e.h?'h':''}">${esc(e.m)}</li>`).join('')}
+function render(){if(SIM)return;if(S.over&&!S.endShown&&!TUT){S.endShown=true;setTimeout(showEnd,0)}sync();$('newbtn').hidden=NET.role==='guest';$('setbtn').hidden=NET.role==='guest';renderTrack();renderMarket();renderPlayers();renderTrick();renderHand();renderPanel();renderLog()}
+
+// settings that take effect mid-game are written to the log when they change
+const SETN={gen:'genuine values',cf:'counterfeit values',cfMin:'counterfeit minimum',win:'trick reward',tc:'first trend change',ts:'later trend change step',drop:'hype drop per item sold',hot1:'sale bonus on 5–6',hot2:'sale bonus on 7–8',pip5:'fifth pip cost'};
+function logSet(){
+  if(!S||!S.setSnap||!REC||S.over||SIM||NET.role==='guest')return;
+  const f=(k,v)=>Array.isArray(v)?'$'+v.join('/'):k==='drop'?String(v):'$'+v;
+  for(const k in SETN){const a=S.setSnap[k],b=SET[k];if(JSON.stringify(a)===JSON.stringify(b))continue;
+    log(`Setting changed: ${SETN[k]} ${f(k,a)} to ${f(k,b)}.`,1);recE({e:'setting',setting:k,from:clone(a),to:clone(b)});S.setSnap[k]=clone(b)}
+}
+function renderSettings(){
+  const n=(k,i)=>`<input class="num" type="number" min="0" step="1" inputmode="numeric" data-set="${k}${i==null?'':'.'+i}" value="${i==null?SET[k]:SET[k][i]}" aria-label="${k}">`;
+  const row=(l,k)=>`<label class="srow"><span>${l}</span>${n(k)}</label>`;
+  $('setgrid').innerHTML=`<div><h3>Market values by hype rank</h3><table class="vals"><tr><th>Rank</th><th>Genuine $</th><th>Counterfeit $</th></tr>${[0,1,2,3].map(i=>`<tr><td>${i+1}</td><td>${n('gen',i)}</td><td>${n('cf',i)}</td></tr>`).join('')}<tr><td>Supply*</td><td colspan="2">${n('gc')}</td></tr></table><p class="dim" style="margin:6px 0 0">Supply is how many copies of each item the market holds. Buyers choose genuine or counterfeit for each copy.</p></div>
+  <div><h3>Money</h3>${row('Counterfeit minimum buy cost','cfMin')}${row('Trick winner earns','win')}${row('First trend change costs','tc')}${row('Each later change adds','ts')}${row('Hype drop per item sold','drop')}${row('Sale bonus on spaces 5–6','hot1')}${row('Sale bonus on spaces 7–8','hot2')}${row('Fifth pip on a 10 costs','pip5')}</div>
+  <div><h3>Setup</h3>${row('Starting cash*','cash')}${row('Players, 3–5*','np')}${row('Hands per game*','hands')}</div>`;
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const A=b.dataset.a;
+  if(A==='menu'){showMenu();return}
+  if(A==='m-bots'){if(TUT){TUT=null;$('tut').hidden=true;$('modal').hidden=true}hideMenu();if(NET.role)leaveOnline();PAUSE=false;newGame();window.scrollTo({top:0});return}
+  if(A==='m-room'){hideMenu();$('online').hidden=false;if(onlineBlocked()&&!NET.role){$('lobby').innerHTML='<p style="margin:0">Online rooms only work in the itch.io version of Near Mint. They can’t run inside Claude. You can still play against bots here.</p><div class="row"><button class="primary" data-a="m-bots">Play against bots</button></div>';netMsg('')}else renderLobby();$('online').scrollIntoView({block:'start'});return}
+  if(A==='m-tut'){startTutorial();return}
+  if(A==='t-next'){TUT.i++;tutShow();return}
+  if(A==='t-back'){TUT.i--;tutShow();return}
+  if(A==='t-exit'){endTutorial(true);return}
+  if(A==='t-menu'){endTutorial(true);return}
+  if(A==='mail'){tryCopy(fullLog());return}
+  if(A==='endcopy'){endCopy();return}
+  if(A==='endclose'){$('endpop').hidden=true;return}
+  if(A==='openend'){showEnd();return}
+  if(A==='new'){if(NET.role==='host'&&NET.started)startOnline();else if(!NET.role){PAUSE=false;newGame()}return}
+  if(A==='online'){$('online').hidden=false;renderLobby();$('online').scrollIntoView({block:'start'});return}
+  if(A==='host'){hostGame();return}
+  if(A==='join'){joinGame();return}
+  if(A==='start'){startOnline();return}
+  if(A==='leave'){leaveOnline();return}
+  if(A==='sim'){runSim();return}
+  if(A==='copytext'){if(REC)copyOut(recText(REC),'Game log');return}
+  if(A==='copyjson'){if(REC)copyOut(JSON.stringify(REC,null,1),'Game data');return}
+  if(A==='copyall'){copyOut(JSON.stringify(loadRecs()),'All saved games');return}
+  if(A==='clearrecs'){try{localStorage.removeItem(GKEY)}catch(e){}renderRecInfo();return}
+  if(A==='closecopy'){$('modal').hidden=true;return}
+  if(A==='toggleset'){const s=$('settings');s.hidden=!s.hidden;b.setAttribute('aria-expanded',String(!s.hidden));return}
+  if(A==='resetset'){SET=clone(DEF);saveSet();renderSettings();logSet();if(S)render();return}
+  if(!S||S.over&&A!=='new')return;
+  if(A==='next'){if(NET.role==='guest')NET.host&&NET.host.send({t:'next',n:S.trickNo});else nextTrick();return}
+  if(S.trick.done||curP()!==ME||ui.sent)return;
+  const p=S.players[ME];
+  if(A==='card'&&ui.combo&&ui.id&&b.dataset.id!==ui.id){const c=p.hand.find(x=>x.id===b.dataset.id);if(c&&!c.j){ui.id2=ui.id2===c.id?null:c.id;ui.boost2=0;ui.pip2=false}}
+  else if(A==='card'){if(ui.id!==b.dataset.id){ui.id=b.dataset.id;ui.boost=0;ui.pip=false;ui.change=false}const c=p.hand.find(x=>x.id===ui.id);if(c&&c.j){ui.mode='play';noCombo()}}
+  else if(A==='mode'){ui.mode=b.dataset.m;ui.g=0;ui.c=0;if(ui.mode==='play')noCombo()}
+  else if(A==='item'){ui.t=+b.dataset.t;ui.g=0;ui.c=0}
+  else if(A==='inc'){const k=b.dataset.k;ui[k]=Math.max(0,Math.min(k.startsWith('boost')?9:10,ui[k]+ +b.dataset.d));const s2=p.hand.find(x=>x.id===ui.id2);if(k==='boost2'&&s2&&s2.v+ui.boost2<10)ui.pip2=false;const sc=p.hand.find(x=>x.id===ui.id);if(k==='boost'&&sc&&!sc.j&&sc.v+ui.boost<10)ui.pip=false}
+  else if(A==='chg')ui.change=b.checked;
+  else if(A==='dbl'){ui.dbl=b.checked;if(!ui.dbl)noCombo()}
+  else if(A==='combo'){if(b.checked)ui.combo=true;else noCombo()}
+  else if(A==='pip2')ui.pip2=b.checked;
+  else if(A==='pip')ui.pip=b.checked;
+  else if(A==='go'){
+    const a=uiMove();
+    if(check(ME,a).err)return;
+    if(NET.role==='guest'){ui.sent=true;NET.host.send({t:'act',a,dbl:!!(ui.dbl&&!p.second&&!a.id2)});render();return}
+    if(ui.dbl&&!p.second&&!a.id2){p.dbl=true;p.joker='used'}
+    act(ME,a);return;
+  }
+  render();
+});
+document.addEventListener('input',e=>{
+  const ds=e.target.dataset.set;if(!ds)return;
+  const [k,i]=ds.split('.');const v=Math.max(0,Math.round(+e.target.value||0));
+  if(i!=null)SET[k][+i]=v;else SET[k]=v;saveSet();if(S)render();
+});
+document.addEventListener('change',e=>{if(e.target.dataset.set&&S){logSet();render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden){const x=$('modalbox').querySelector('[data-k=""]');x&&x.click()}});
+
+
+function runSim(){
+  const N=+$('simN').value,saved=S;
+  let R=null;$('simBtn').disabled=true;
+  const chunk=()=>{
+    SIM=true;
+    try{
+      for(let k=0;k<25&&(!R||R.n<N);k++){
+        newGame();
+        let guard=0;
+        while(!S.over&&guard++<5000){if(S.trick.done)nextTrick();else if(S.pending!=null){const pi=S.pending;S.pending=null;bot(pi)}else break}
+        if(!S.over)continue;
+        if(!R)R={n:0,np:S.n,hands:S.handsTotal,seat:Array(S.n).fill(0),win:0,sec:0,close:0,inc:{trick:0,sale:0,items:0},st:{},tricks:0};
+        R.n++;const f=S.final,w=f[0];
+        R.seat[(w.i-S.firstLeader+S.n)%S.n]++;R.win+=w.total;R.sec+=f[1].total;if(w.total-f[1].total<=5)R.close++;
+        const ic=S.inc[w.i];R.inc.trick+=ic.trick;R.inc.sale+=ic.sale;R.inc.items+=w.items;
+        for(const k2 in S.st){if(k2==='top')continue;const v2=S.st[k2];if(Array.isArray(v2)){R.st[k2]=R.st[k2]||v2.map(()=>0);v2.forEach((x,j)=>R.st[k2][j]+=x)}else R.st[k2]=(R.st[k2]||0)+v2}
+      }
+    }finally{SIM=false;S=saved}
+    $('simProg').textContent=`Played ${R?R.n:0} of ${N} games…`;
+    if(R&&R.n<N)setTimeout(chunk,0);
+    else{$('simBtn').disabled=false;$('simProg').textContent=`Done: ${R?R.n:0} games.`;if(R)showSim(R)}
+  };
+  setTimeout(chunk,0);
+}
+function showSim(R){
+  const pc=x=>Math.round(100*x/R.n),av=x=>(x/R.n).toFixed(1),st=R.st;
+  const bar=(l,v,t)=>`<div class="bar"><span>${l}</span><span class="tr"><span class="fl" style="width:${Math.min(100,v)}%"></span></span><b>${t??v+'%'}</b></div>`;
+  const fair=100/R.np,seats=R.seat.map(pc),dev=Math.max(...seats.map(x=>Math.abs(x-fair)));
+  const hi=seats.indexOf(Math.max(...seats));
+  const head=dev<=7?`Seat order barely matters: every seat wins ${Math.min(...seats)}–${Math.max(...seats)}% of games`:`The ${['first','second','third','fourth','fifth'][hi]} player to lead wins ${seats[hi]}% of games`;
+  const all=R.inc.trick+R.inc.sale+R.inc.items||1,sh=x=>Math.round(100*x/all);
+  $('simOut').innerHTML=`<h3 style="font-size:20px">${head}</h3><p class="dim">${R.n} games, ${R.np} players, ${R.hands} hands each. All seats use the same bot strategy, so this shows what the rules reward, not how people will play.</p>
+  <div class="sims">
+   <div><h3>Wins by seat (order of first lead)</h3>${seats.map((v,i)=>bar(`Seat ${i+1}`,v)).join('')}${bar('Within $5 of 2nd',pc(R.close))}</div>
+   <div><h3>Where the winner's money came from</h3>${bar('Winning tricks',sh(R.inc.trick))}${bar('Selling items',sh(R.inc.sale))}${bar('Items held at end',sh(R.inc.items))}</div>
+   <div><h3>Market movement</h3>${bar('Tricks with an item at 5+',Math.round(100*st.hot/st.tricks))}<table class="avg">
+    <tr><td>Changes of top item per game</td><td>${av(st.leadCh)}</td></tr>
+    <tr><td>Wraps (tired or ironically cool)</td><td>${av(st.wrap)}</td></tr></table></div>
+   <div><h3>Per game, on average</h3><table class="avg">
+    <tr><td>Winner's total</td><td>$${av(R.win)}</td></tr><tr><td>Runner-up's total</td><td>$${av(R.sec)}</td></tr>
+    <tr><td>Genuine items bought</td><td>${av(st.buyG)}</td></tr><tr><td>Counterfeits bought</td><td>${av(st.buyC)}</td></tr>
+    <tr><td>Items sold</td><td>${av(st.sold)}</td></tr><tr><td>Paid trend changes</td><td>${av(st.trend)}</td></tr>
+    <tr><td>Spent on boosts and fifth pips</td><td>$${av(st.boost)}</td></tr><tr><td>Cards boosted</td><td>${av(st.boosts)}</td></tr><tr><td>Boosted to 2 pips</td><td>${av(st.up[2])}</td></tr><tr><td>Boosted to 3 pips</td><td>${av(st.up[3])}</td></tr><tr><td>Boosted to 4 pips</td><td>${av(st.up[4])}</td></tr><tr><td>Fifth pip bought</td><td>${av(st.up[5])}</td></tr><tr><td>Double actions used</td><td>${av(st.dbl)} of ${R.np}</td></tr><tr><td>Used for two trick cards</td><td>${av(st.two)}</td></tr><tr><td>Used for one combined sale or purchase</td><td>${av(st.combo)}</td></tr></table></div>
+  </div>`;
+}
+const GKEY='nearmint-games';
+function loadRecs(){try{return JSON.parse(localStorage.getItem(GKEY)||'[]')}catch(e){return[]}}
+function saveRec(r){try{const a=loadRecs();a.push(r);while(a.length>25)a.shift();localStorage.setItem(GKEY,JSON.stringify(a))}catch(e){}renderRecInfo()}
+function renderRecInfo(){const n=loadRecs().length;$('recinfo').innerHTML=`Finished games saved in this browser: ${n}${n?` · <button data-a="copyall" style="font-size:14px;padding:4px 10px;min-height:36px">Copy all saved games</button> <button data-a="clearrecs" style="font-size:14px;padding:4px 10px;min-height:36px">Clear</button>`:''}`}
+function recText(r){
+  const st=r.settings;
+  const head=[`Near Mint game record`,`Date: ${r.date||r.started}`,`Started ${r.started}${r.finished?', finished '+r.finished:' (in progress)'}`,
+  `Players: ${r.players.map(p=>p.name+(p.bot?' (bot)':'')).join(', ')}`,
+  `Settings: genuine $${st.gen.join('/')}, counterfeit $${st.cf.join('/')} by rank; counterfeit minimum $${st.cfMin}; trick win $${st.win}; trend change $${st.tc} +$${st.ts}; sale bonus +$${st.hot1} (5-6) / +$${st.hot2} (7-8); hype drop ${st.drop} per item sold; fifth pip $${st.pip5}; start cash $${st.cash}; ${st.hands} hands; supply ${st.gc} copies of each item`,
+  `Rules: ${r.rules}`,
+  `Card codes: ${r.cardCodes}`];
+  const tail=r.final?['','Final scores:',...r.final.map(f=>`${f.place}. ${f.name}: $${f.cash} cash + $${f.items} items = $${f.total}`)]:[];
+  return head.join('\n')+'\n'+r.lines.join('\n')+'\n'+tail.join('\n');
+}
+function copyOut(text,label){
+  const done=()=>{$('recinfo').textContent=label+' copied.';setTimeout(renderRecInfo,2500)};
+  const fallback=()=>{$('modalbox').innerHTML=`<h2>Copy ${label.toLowerCase()}</h2><p class="dim">Your browser blocked automatic copying. The text below is selected: press Ctrl+C (Cmd+C on a Mac).</p><textarea id="copybox" readonly></textarea><div class="row"><button class="primary" data-a="closecopy">Done</button></div>`;$('copybox').value=text;$('modal').hidden=false;$('copybox').focus();$('copybox').select()};
+  try{navigator.clipboard.writeText(text).then(done,fallback)}catch(e){fallback()}
+}
+/* ---------- online play (PeerJS, host runs the game) ---------- */
+const PEER_OPTS=(()=>{try{const q=new URLSearchParams(location.search),h=q.get('peerhost');return h?{host:h,port:+(q.get('peerport')||9000),path:'/',secure:false}:{}}catch(e){return{}}})();
+const netMsg=m=>{$('netmsg').textContent=m||''};
+const myName=()=>{const v=clean(($('nm')||{}).value);try{localStorage.setItem('nearmint-name',v)}catch(e){}return v};
+const savedName=()=>{try{return localStorage.getItem('nearmint-name')||''}catch(e){return''}};
+const BOTN=['Mo','Priya','Dee','Sal','Rae'];
+function sync(){
+  if(NET.role!=='host'||!NET.started||!S)return;
+  NET.seats.forEach((sc,k)=>{
+    if(!sc.conn||!sc.conn.open)return;
+    const v=JSON.parse(JSON.stringify(S));v.players.forEach((p,i)=>{if(i!==k)p.hand=p.hand.map(()=>0)});
+    try{sc.conn.send({t:'state',S:v,SET,rec:S.over?REC:null})}catch(e){}
+  });
+}
+function lobbyCast(){
+  const seats=NET.seats.map(x=>({kind:x.kind,name:x.conn?x.name:null}));
+  NET.seats.forEach(sc=>{if(sc.conn&&sc.conn.open)sc.conn.send({t:'lobby',seats,np:NET.np})});
+}
+function renderLobby(){
+  const el=$('lobby');
+  $('netchip').hidden=!NET.started;
+  if(NET.started)$('netchip').textContent=`Online · code ${NET.code}${NET.role==='guest'?'':' · you host'}`;
+  if(!NET.role){
+    el.innerHTML=`<p style="margin:0">One player hosts and shares a code. Everyone else joins from this same page on their own device. Empty seats are filled by bots.</p>
+    <label class="row"><span style="min-width:7em">Your name</span><input id="nm" maxlength="16" value="${esc(savedName())}" autocomplete="nickname"></label>
+    <div class="row"><button class="primary" data-a="host">Host a game</button></div>
+    <div class="row"><input id="code" maxlength="5" placeholder="Code" aria-label="Game code" style="width:8em;text-transform:uppercase"><button data-a="join">Join a game</button></div>`;
+    return;
+  }
+  if(NET.role==='host'){
+    if(NET.started){el.innerHTML=`<p style="margin:0">Game in progress. Code <b>${NET.code}</b>.</p><div class="row"><button data-a="leave">End online game</button></div>`;return}
+    el.innerHTML=`<div><div class="dim">Share this code</div><div class="code">${NET.code||'…'}</div></div>
+    <label class="row"><span>Players</span><select id="npsel">${[3,4,5].map(n=>`<option ${n===NET.np?'selected':''}>${n}</option>`).join('')}</select></label>
+    ${NET.seats.map((sc,i)=>`<div class="seat"><b>Seat ${i+1}: ${i===0?esc(sc.name)+' (you, host)':sc.conn?esc(sc.name)+' (joined)':sc.kind==='bot'?'Bot':'Open for a player'}</b>${i&&!sc.conn?`<select data-seat="${i}" aria-label="Seat ${i+1}"><option value="open" ${sc.kind==='open'?'selected':''}>Open for a player</option><option value="bot" ${sc.kind==='bot'?'selected':''}>Bot</option></select>`:''}</div>`).join('')}
+    <p class="dim" style="margin:0">Open seats that nobody has joined become bots when you start. The game uses your Settings.</p>
+    <div class="row"><button class="primary" data-a="start" ${NET.code?'':'disabled'}>Start game</button><button data-a="leave">Cancel</button></div>`;
+    return;
+  }
+  const L=NET.lobby;
+  el.innerHTML=`<p style="margin:0">${NET.started?`Playing online with code <b>${NET.code}</b>.`:L?`Joined game <b>${NET.code}</b>. Waiting for the host to start.`:`Connecting to game <b>${esc(NET.code)}</b>…`}</p>
+  ${!NET.started&&L?L.seats.map((sc,i)=>`<div class="seat"><b>Seat ${i+1}: ${sc.name?esc(sc.name):sc.kind==='bot'?'Bot':'Open'}</b></div>`).join(''):''}
+  <div class="row"><button data-a="leave">Leave</button></div>`;
+}
+function newPeer(id){if(typeof Peer==='undefined'){netMsg('The connection library did not load, so online play is unavailable.');return null}return id?new Peer(id,PEER_OPTS):new Peer(PEER_OPTS)}
+function hostGame(){
+  const name=myName();netMsg('');
+  NET.role='host';NET.started=false;NET.np=Math.min(5,Math.max(3,SET.np|0));
+  NET.seats=[{kind:'host',name}];for(let i=1;i<NET.np;i++)NET.seats.push({kind:'open'});
+  const go=()=>{
+    NET.code=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');
+    const peer=newPeer('nearmint-'+NET.code);if(!peer){NET.role=null;return}
+    NET.peer=peer;
+    peer.on('open',()=>renderLobby());
+    peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();go()}else if(NET.role==='host')netMsg('Connection problem ('+e.type+'). Try again in a moment.')});
+    peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+    peer.on('connection',conn=>{conn.on('data',d=>hostData(conn,d));conn.on('close',()=>hostLost(conn))});
+    NET.code='';renderLobby();NET.code=peer.id.slice(9);
+  };
+  go();renderLobby();
+}
+function hostData(conn,d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='hello'){
+    if(NET.started){conn.send({t:'full',why:'That game has already started.'});return}
+    const i=NET.seats.findIndex((x,k)=>k&&x.kind==='open'&&!x.conn);
+    if(i<0){conn.send({t:'full',why:'That game has no open seats.'});return}
+    NET.seats[i].conn=conn;NET.seats[i].name=clean(d.name);conn.seat=i;lobbyCast();renderLobby();return;
+  }
+  const seat=conn.seat;if(seat==null||!NET.started||!S)return;
+  if(d.t==='act'&&d.a&&typeof d.a==='object'){
+    if(S.over||S.trick.done||curP()!==seat){sync();return}
+    const a={type:['play','buy','sell'].includes(d.a.type)?d.a.type:'play',id:String(d.a.id),boost:Math.max(0,d.a.boost|0),pip:!!d.a.pip,change:!!d.a.change,t:Math.min(3,Math.max(0,d.a.t|0)),g:Math.max(0,d.a.g|0),c:Math.max(0,d.a.c|0)};
+    if(d.a.id2){a.id2=String(d.a.id2);a.boost2=Math.max(0,d.a.boost2|0);a.pip2=!!d.a.pip2}
+    const p=S.players[seat];
+    if(check(seat,a).err){sync();return}
+    if(d.dbl&&!a.id2&&p.joker==='ready'&&!p.second&&p.hand.filter(c=>!c.j).length>=2){p.dbl=true;p.joker='used'}
+    act(seat,a);return;
+  }
+  if(d.t==='next'&&S.trick.done&&d.n===S.trickNo)nextTrick();
+}
+function hostLost(conn){
+  const i=conn.seat;if(i==null||NET.role!=='host')return;
+  const sc=NET.seats[i];if(!sc||sc.conn!==conn)return;
+  if(!NET.started){sc.conn=null;sc.name=null;lobbyCast();renderLobby();return}
+  sc.conn=null;sc.kind='bot';
+  if(S&&S.players[i]&&!S.over){
+    const p=S.players[i];p.bot=true;log(`${p.name} disconnected. A bot takes over their seat.`,1);
+    render();if(!S.trick.done&&curP()===i)setTimeout(()=>bot(i),750);
+  }
+}
+function startOnline(){
+  if(NET.role!=='host'||!NET.code)return;PAUSE=false;$('endpop').hidden=true;
+  const used=new Set(NET.seats.filter(x=>x.conn).map(x=>x.name).concat(NET.seats[0].name));let b=0;
+  const seats=NET.seats.map((x,i)=>{
+    if(i===0)return{name:x.name,bot:false};
+    if(x.conn&&x.conn.open)return{name:x.name,bot:false};
+    x.kind='bot';x.conn=null;while(used.has(BOTN[b%5]+(b>=5?b:'')))b++;const nm=BOTN[b%5]+(b>=5?b:'');used.add(nm);b++;return{name:nm,bot:true};
+  });
+  NET.started=true;ME=0;
+  NET.seats.forEach((x,i)=>{if(x.conn&&x.conn.open)x.conn.send({t:'start',seat:i,code:NET.code})});
+  $('settings').hidden=true;$('online').hidden=true;
+  newGame({seats});renderLobby();
+}
+function joinGame(){
+  const code=(($('code')||{}).value||'').trim().toUpperCase();
+  if(!/^[A-Z]{5}$/.test(code)){netMsg('Enter the 5-letter code from the host.');return}
+  const name=myName();netMsg('');
+  const peer=newPeer();if(!peer)return;
+  NET.role='guest';NET.code=code;NET.peer=peer;NET.lobby=null;NET.started=false;
+  peer.on('open',()=>{
+    const conn=peer.connect('nearmint-'+code,{reliable:true});NET.host=conn;
+    conn.on('open',()=>conn.send({t:'hello',name}));
+    conn.on('data',guestData);
+    conn.on('close',()=>{if(NET.role==='guest'){const was=NET.started;leaveOnline();netMsg(was?'Lost the connection to the host.':'The host closed the game.');$('online').hidden=false}});
+  });
+  peer.on('error',e=>{if(NET.role!=='guest')return;const m=e.type==='peer-unavailable'?'No game found with that code.':'Connection problem ('+e.type+').';leaveOnline();netMsg(m);$('online').hidden=false});
+  renderLobby();
+}
+function guestData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='lobby'){NET.lobby=d;renderLobby();return}
+  if(d.t==='full'){const m=d.why;leaveOnline();netMsg(clean(m).length?String(m).slice(0,80):'Could not join.');$('online').hidden=false;return}
+  if(d.t==='start'){$('endpop').hidden=true;ME=d.seat|0;NET.started=true;$('online').hidden=true;$('settings').hidden=true;resetUi();renderLobby();return}
+  if(d.t==='state'&&d.S&&NET.started){
+    const shown=!!(S&&S.over&&S.endShown);S=d.S;S.endShown=S.over&&shown;SET=Object.assign(clone(DEF),d.SET||{});if(d.rec)REC=d.rec;
+    S.players.forEach(p=>p.name=clean(p.name));if(S.final)S.final.forEach(r=>r.name=clean(r.name));
+    const me=S.players[ME];ui.sent=false;
+    if(!me||S.over||S.trick.done||curP()!==ME||!me.hand.some(c=>c.id===ui.id)){const m=ui.mode;resetUi();if(me&&curP()===ME&&!S.trick.done)ui.mode=m}
+    if(me&&me.second)ui.dbl=false;
+    render();return;
+  }
+}
+function leaveOnline(){
+  const was=NET.role;
+  try{NET.peer&&NET.peer.destroy()}catch(e){}
+  Object.assign(NET,{role:null,peer:null,code:'',seats:[],started:false,host:null,lobby:null});
+  ME=0;SET=loadSet();$('modal').hidden=true;renderLobby();
+  if(was)newGame();
+}
+document.addEventListener('change',e=>{
+  if(NET.role!=='host'||NET.started)return;
+  if(e.target.id==='npsel'){const n=+e.target.value;NET.np=n;
+    while(NET.seats.length<n)NET.seats.push({kind:'open'});
+    while(NET.seats.length>n){const x=NET.seats.pop();if(x.conn){try{x.conn.send({t:'full',why:'The host removed your seat.'});x.conn.close()}catch(err){}}}
+    lobbyCast();renderLobby();}
+  const si=e.target.dataset&&e.target.dataset.seat;if(si){NET.seats[+si].kind=e.target.value;lobbyCast();renderLobby()}
+});
+window.addEventListener('beforeunload',()=>{try{NET.peer&&NET.peer.destroy()}catch(e){}});
+
+/* ---------- start menu, end-of-game popup, tutorial ---------- */
+const FEEDBACK='shanksmcfiddle@gmail.com';
+const longDate=()=>new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+const onlineBlocked=()=>typeof Peer==='undefined'||/claude/i.test(location.hostname);
+function showMenu(){$('menu').hidden=false;const b=$('menu').querySelector('button');b&&b.focus()}
+function hideMenu(){$('menu').hidden=true}
+function fullLog(){return REC?recText(REC)+'\n\n----- GAME DATA (for analysis, please include) -----\n'+JSON.stringify(REC):''}
+function tryCopy(text){try{return navigator.clipboard.writeText(text).then(()=>true,()=>false)}catch(e){return Promise.resolve(false)}}
+function mailHref(){
+  const d=REC&&REC.date||longDate();
+  const lines=[`Date: ${d}`];
+  if(REC){lines.push(`Players: ${REC.players.map(p=>p.name+(p.bot?' (bot)':'')).join(', ')}`);if(REC.final)lines.push('Final: '+REC.final.map(f=>`${f.name} $${f.total}`).join(', '))}
+  lines.push('','Comments:','','','Game log (paste it below this line):','');
+  return `mailto:${FEEDBACK}?subject=${encodeURIComponent('Near Mint Feedback '+d)}&body=${encodeURIComponent(lines.join('\n'))}`;
+}
+function showEnd(){
+  const w=S.final&&S.final[0];
+  $('endbox').innerHTML=`<h2>Thanks for playing!</h2>${w?`<p class="dim" style="margin-top:-4px">${esc(w.name)} ${vb(w.i,'win')} with $${w.total}.</p>`:''}
+  <p>Please send your game log and any feedback that you think will help improve the game. We've copied this game log for you. Please click this button and paste it into your email. Feel free to leave any comments as well.</p>
+  <div class="row"><a class="btn primary" id="mailbtn" data-a="mail" href="${mailHref()}" target="_blank" rel="noopener">Email the game log</a><button data-a="endcopy">Copy the log again</button><button data-a="endclose">Close</button></div>
+  <p class="dim" id="endmsg" aria-live="polite">If no email opens, send it to ${FEEDBACK}.</p><div id="endfallback"></div>`;
+  $('endpop').hidden=false;
+  tryCopy(fullLog());
+}
+function endCopy(){
+  tryCopy(fullLog()).then(ok=>{
+    if(ok){$('endmsg').textContent=`Game log copied. If no email opened, send it to ${FEEDBACK}.`;return}
+    $('endmsg').textContent=`Your browser blocked copying. Select the text below, copy it, and paste it into an email to ${FEEDBACK}.`;
+    $('endfallback').innerHTML='<textarea id="copybox2" readonly></textarea>';$('copybox2').value=fullLog();$('copybox2').focus();$('copybox2').select();
+  });
+}
+/* tutorial: a staged table with one area spotlighted per step */
+const TC=(s,v)=>({s,v,id:'t'+s+'-'+v});
+const MYHAND=[[0,3],[0,9],[1,2],[1,6],[2,4],[2,8],[2,10],[3,1],[3,5],[3,7]];
+let TUT=null;
+function tutBase(){
+  newGame({seats:[{name:'You',bot:false},{name:'Priya',bot:true},{name:'Dee',bot:true},{name:'Mo',bot:true}]});
+  REC=null;
+  const rest=[];for(let s=0;s<4;s++)for(let v=1;v<=10;v++)if(!MYHAND.some(([a,b])=>a===s&&b===v))rest.push(TC(s,v));
+  S.players.forEach((p,i)=>{p.cash=5;p.own=TYPES.map(()=>({g:0,c:0}));p.joker='ready';p.hand=i?rest.slice((i-1)*10,i*10):MYHAND.map(([s,v])=>TC(s,v))});
+  S.players[0].own[2].g=1;S.players[1].own[0].g=1;S.players[2].own[3].g=1;S.players[3].own[1].g=1;
+  S.mkt=TYPES.map(()=>({n:5}));S.score=[0,0,0,0];S.log=[];S.handNo=1;S.handsTotal=2;S.inHand=1;S.trickNo=0;S.over=false;S.final=null;
+  S.trick={l:0,i:0,plays:[],side:[],trend:null,changes:0,done:false,winner:null};
+  resetUi();
+}
+const PL=(p,s,v)=>({p,cards:[{s,v,x:0}],suit:s,str:v});
+const TSTEPS=[
+ {t:'Welcome',x:"Welcome to Near Mint! Everyone's going wild for four collectibles this year: Big Headz figurines, Stuffy Wuffy stuffed animals, Monstermon trading cards and Yukk-Yukks boots. Use your influencers to build up hype or tear it down, buy items while they're cheap and sell them when they're hot. The winner has the most money at the end, counting cash plus the value of the items they still own.",sel:null,f(){}},
+ {t:'The hype track',x:"This is the hype track. Each item's token shows how much buzz it has right now. Rising items move right along the green top row, and falling items move right along the red bottom row. The higher an item is, the more it's worth, and the shaded spaces pay a bonus when you sell. The track is a loop: push an item past 8 and it gets tired, dropping to −8 just below. Push one past −8 and it turns ironically cool and jumps to 8.",sel:'#track',f(){S.score=[2,-1,5,-4]}},
+ {t:'Rank sets the price',x:"An item's price comes from its rank against the other three, not its exact space. Monstermon is highest, so it ranks first and costs $4. Big Headz is second at $3, Stuffy Wuffy third at $2 and Yukk-Yukks last at $1. Tied items both take the lower price. The table also shows how many copies of each item are left to buy.",sel:'#market',f(){S.score=[2,-1,5,-4]}},
+ {t:'Your influencer cards',x:"These are your influencer cards. Each one belongs to an item's suit and has a strength from 1 to 10. The dots are its pips: 1 to 3 have one pip, 4 to 7 have two, 8 and 9 have three, and a 10 has four. Pips control how much hype a card moves and how many items it can buy or sell. The bottom line shows what it costs to boost the card to its next pip.",sel:'#hand [data-id="t2-8"]',f(){}},
+ {t:'What you can do on your turn',x:"On your turn you use one card, in one of three ways. Play it to the trick to win money and move hype. Turn it sideways to buy items. Or turn it sideways to sell items. Pick a card, pick what to do with it, then press Confirm.",sel:'#panel .modes',f(){ui.id='t2-8'}},
+ {t:'Leading and following the trend',x:"The first card played to a trick sets the trend, like the lead suit in other trick-taking games. Mo led Monstermon, so Monstermon is on trend. You don't have to follow suit, and you can play any card you like. Only on-trend cards can win the trick, though.",sel:'#trickbox',f(){S.trick.l=3;S.trick.i=1;S.trick.trend=2;S.trick.plays=[PL(3,2,4)];S.players[3].hand.pop();ui.id='t2-8'}},
+ {t:'Winning a trick',x:"The highest on-trend card wins. Priya's 9 was higher, but it was Big Headz, so it didn't count. Your Monstermon 8 takes the trick and earns $3, and you lead the next trick. If two cards tie, the one played first wins.",sel:'#trick',f(){const t=S.trick;t.l=3;t.trend=2;t.plays=[PL(3,2,4),PL(0,2,8),PL(1,0,9),PL(2,3,2)];t.done=true;t.winner=0;S.players[0].cash=8;S.players[0].hand=S.players[0].hand.filter(c=>c.id!=='t2-8');S.log=[{m:'You won the trick with strength 8 and earned $3.',h:1},{m:'Dee played Yukk-Yukks 2.'},{m:'Priya played Big Headz 9.'},{m:'You played Monstermon 8.'},{m:'Mo played Monstermon 4, setting Monstermon as the trend.'},{m:'Trick 1 of hand 1: Mo leads.',h:2}]}},
+ {t:'How hype moves',x:"After every trick, hype moves. The on-trend item rises by the pips of every on-trend card played. Monstermon 4 has two pips and Monstermon 8 has three, so Monstermon rises 5. Each off-trend card pulls its own item down by its pips, so Big Headz drops 3 and Yukk-Yukks drops 1. Even a losing card matters: you can dump one to sink an item you don't own.",sel:'#track',f(){S.score=[-3,0,5,-1];S.log=[{m:'Hype: Monstermon +5, Big Headz −3, Yukk-Yukks −1.'},{m:'You won the trick with strength 8 and earned $3.',h:1}]}},
+ {t:'Changing the trend',x:"There are no trump suits, but you can buy your way in. When you play an off-trend card, you can pay $2 to make your suit the new trend. Anyone after you can change it again, but each change costs $1 more than the last. It's a great way to steal a trick, or to send hype to an item you own.",sel:'#panel',f(){S.score=[-3,0,5,-1];S.trickNo=1;const t=S.trick;t.l=2;t.i=2;t.trend=1;t.plays=[PL(2,1,7),PL(3,1,3)];ui.id='t2-10';ui.change=true}},
+ {t:'Boosting a card',x:"Any time you use a card, you can pay $1 per point to raise its value, up to 10. Reaching the next pip boundary adds a pip too: this 3 becomes a 4 for $1 and goes from one pip to two. A 10 can pay $2 for a fifth pip, which also makes it stronger than any other 10. Boosts can win a close trick, or let a card move one more item.",sel:'#panel .stp',f(){ui.id='t0-3';ui.boost=1}},
+ {t:'Buying items',x:"To buy, turn a card sideways instead of playing it. It can be any suit, and it lets you buy as many items as it has pips, all of one type. This Yukk-Yukks 7 has two pips, so you can buy up to two Monstermon, paying the current price for each. Nobody can buy during the first trick of the game, and buying the last copy of an item gives it +1 hype.",sel:'#panel',f(){S.score=[-3,0,5,-1];S.trickNo=1;S.players[0].cash=9;ui.mode='buy';ui.t=2;ui.id='t3-7';ui.g=2}},
+ {t:'Counterfeits',x:"For every copy you buy, you choose genuine or counterfeit. Both come from the same pile. Counterfeits always cost at least $2, and their value swings much harder than the real thing. A counterfeit of the top item is worth $7, but in second place it's worth $2, and below that it's worthless. They're a gamble on an item reaching the top and staying there.",sel:'#market',f(){S.score=[-3,0,5,-1];S.trickNo=1;S.players[0].cash=12;ui.mode='buy';ui.t=2;ui.id='t3-7';ui.c=1}},
+ {t:'Selling items',x:"Selling works the same way: turn a card sideways and sell up to its pips in one type of item. Everything in the sale goes at the current price plus any bonus from the shaded spaces. Monstermon is first at 7, so each one pays $4 plus a $2 bonus. After the sale, the item's hype drops 1 for each one you sold, and the copies go back to the market. Selling is how most games are won, so timing is everything.",sel:'#panel',f(){S.score=[2,0,7,-1];S.trickNo=4;S.players[0].own[2].g=2;S.mkt[2].n=4;ui.mode='sell';ui.t=2;ui.id='t0-9';ui.g=2}},
+ {t:'The double action: doubling up',x:"Once per game, you can use two cards on your turn instead of one. One way is to double them up. Play two cards of the same suit to the trick and their values add together, so a 6 and an 8 have a strength of 14. Or combine the pips of any two cards into one bigger purchase or sale. Here a 9 has three pips and a 6 has two, so together they sell five Monstermon at once, all at the top price.",sel:'#panel',f(){S.score=[2,0,7,-1];S.trickNo=6;S.players[0].own[2].g=5;S.mkt[2].n=1;ui.mode='sell';ui.t=2;ui.id='t0-9';ui.dbl=true;ui.combo=true;ui.id2='t1-6';ui.g=5}},
+ {t:'The double action: two separate actions',x:"The other way is to take two different actions, one after the other. You can play a card and also buy or sell, buy or sell twice, or play two cards of different suits. Cards of different suits each count on their own, so you can push one item up and pull another down in the same turn. If you buy or sell twice, the first one changes the market before the second. After any double action, you take your joker into your hand. Later you must play it to a trick, where it does nothing. Think of it as the bill for your big turn.",sel:'#panel',f(){S.score=[-3,0,5,-1];S.trickNo=3;const t=S.trick;t.l=2;t.i=2;t.trend=1;t.plays=[PL(2,1,7),PL(3,1,3)];ui.id='t2-10';ui.change=true;ui.dbl=true}},
+ {t:'The next hand',x:"The game is two hands long. When everyone runs out of cards, they're reshuffled and dealt again, and whoever has the least cash leads the new hand. Ties go to the player whose items are worth the least.",sel:'#panel',f(){S.players.forEach((p,i)=>{p.hand=[];p.cash=[14,9,21,17][i]});S.inHand=10;S.trick.done=true;S.trick.trend=0;S.trick.plays=[PL(0,0,3),PL(1,0,6),PL(2,3,4),PL(3,0,9)];S.trick.winner=3;S.log=[{m:'Priya has the least cash and leads the next hand.'},{m:'Mo won the trick with strength 9 and earned $3.',h:1}]}},
+ {t:'Winning the game',x:"After the second hand, the game ends. Your score is your cash plus the market value of every item you still own, at its final rank. Holding a top item at the end can pay off, but an item that sinks or gets tired on the last trick can wipe out your plans.",sel:'#panel',f(){S.over=true;S.final=[{i:2,name:'Dee',cash:31,items:8,total:39},{i:0,name:'You',cash:28,items:7,total:35},{i:3,name:'Mo',cash:26,items:4,total:30},{i:1,name:'Priya',cash:22,items:2,total:24}];S.players.forEach(p=>p.hand=[])}},
+ {t:'Tips and the game log',x:"Before you start: watch which suits other players hold, because they'll push the items they own. Buy while items are cheap and sell before the hype turns, and remember that dumping off-trend cards can sink a rival's item. The Log records everything, and at the end of the game you can email it to the designer along with your feedback. Have fun!",sel:'#logbox',f(){}},
+];
+function tutShow(){
+  const st=TSTEPS[TUT.i];$('modal').hidden=true;
+  tutBase();st.f();render();
+  const box=$('tutcap');
+  box.innerHTML=`<div class="dim">Step ${TUT.i+1} of ${TSTEPS.length}</div><h2>${st.t}</h2><p>${st.x}</p><div class="row">${TUT.i?'<button data-a="t-back">Back</button>':''}${TUT.i<TSTEPS.length-1?'<button class="primary" data-a="t-next">Next</button>':'<button class="primary" data-a="m-bots">Play against bots</button><button data-a="t-menu">Back to menu</button>'}<button data-a="t-exit" class="tx">Skip tutorial</button></div>`;
+  const el=st.sel?document.querySelector(st.sel):null;
+  TUT.el=el;
+  if(el){el.scrollIntoView({block:'center'})}
+  tutPlace();
+  const nb=box.querySelector('.primary');nb&&nb.focus({preventScroll:true});
+}
+function tutPlace(){
+  if(!TUT)return;const hole=$('tuthole'),cap=$('tutcap'),el=TUT.el;
+  if(!el){hole.style.cssText='left:50%;top:40%;width:0;height:0';cap.classList.remove('top');return}
+  const r=el.getBoundingClientRect(),pad=6;
+  hole.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px`;
+  cap.classList.toggle('top',r.top+r.height/2>innerHeight/2);
+}
+function startTutorial(){hideMenu();$('endpop').hidden=true;PAUSE=true;TUT={i:0,el:null};$('tut').hidden=false;tutShow()}
+function endTutorial(toMenu){TUT=null;$('tut').hidden=true;$('modal').hidden=true;newGame();if(toMenu)showMenu()}
+addEventListener('resize',tutPlace);addEventListener('scroll',tutPlace,{passive:true});
+
+renderSettings();newGame();renderRecInfo();renderLobby();showMenu();
+}
+</script>
+</body>
+</html>
