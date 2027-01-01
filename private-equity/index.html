@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private equity prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Hanken+Grotesk:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaef);--mute:light-dark(#5b6170,#9aa1b1);--line:light-dark(#dfe2e8,#2a303b);--panel:light-dark(#f4f6f9,#171b23);--red:light-dark(#c1121f,#ff5a63);--blue:light-dark(#0b4f8a,#6fb0ee);--blueBg:light-dark(#e6eff8,#13243a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.1;margin:0}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.go{background:var(--blue);border-color:var(--blue);color:#fff}
+button.warn{border-color:var(--red);color:var(--red)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+select,input{min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);padding:18px 0 14px}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(26px,4vw,40px)}
+#status{font-size:15px;color:var(--mute)}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.pop{width:min(560px,calc(100vw - 24px));border:1px solid var(--line);border-radius:14px;padding:22px;background:var(--bg);color:var(--ink)}
+.pop::backdrop{background:rgba(10,14,20,.55)}
+.pop h2{font-size:26px;margin-bottom:8px}
+.mbtns{display:grid;gap:10px;margin:16px 0 6px}
+.mbtns button{min-height:52px;font-size:17px}
+.pop .row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--blue);background:var(--blue);color:#fff;text-decoration:none}
+#copybox2{width:100%;height:160px;font:13px/1.4 ui-monospace,Menlo,monospace}
+#tutdim{position:fixed;inset:0;background:rgba(10,14,20,.45);z-index:30;pointer-events:none}
+.tut-hi{position:relative;z-index:40;outline:4px solid var(--red);outline-offset:4px;border-radius:8px;background:var(--bg)}
+#tutbox{position:fixed;z-index:60;right:16px;bottom:16px;width:min(440px,calc(100vw - 24px));max-height:min(52vh,560px);display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:2px solid var(--ink);border-radius:14px;background:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#tutbox[hidden]{display:none}
+#tutbox h2{font-size:21px}
+#tutbox .tbody{overflow:auto;min-height:0}
+#tutbox .tbody p{margin:6px 0}
+#tutbox .task{background:var(--blueBg);border-left:4px solid var(--blue);padding:8px 10px;border-radius:6px}
+#tutbox .task.did{border-left-color:#2f7d3a}
+#tutbox .row{display:flex;flex-wrap:wrap;gap:8px}
+.dkey{border-collapse:collapse;font-size:14px;margin:0 0 14px}
+.dkey caption{text-align:left;font-size:14px;color:var(--mute);padding-bottom:4px}
+.dkey th{text-align:left;font-weight:600;padding:3px 10px 3px 0}
+.dkey td{color:#1a1a19;text-align:center;padding:3px 10px;border:1px solid #c9ccd3;min-width:52px}
+.dkey td.on{outline:3px solid var(--blue);outline-offset:-3px;font-weight:700}
+#dkeybox{width:fit-content;max-width:100%;overflow-x:auto}
+@media (max-width:700px){.tut-hi{scroll-margin-top:12px}}
+#setup,#online{padding:20px 0;background:var(--blueBg);border-bottom:1px solid var(--line)}
+#setup h2,#online h2{font-size:22px}
+#setup p,#online p{margin:6px 0 14px}
+.rl{display:flex;gap:8px;align-items:center;font-size:15px}
+#logtext{width:100%;height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--bg);color:var(--ink)}
+#recap{width:min(680px,calc(100vw - 24px));max-height:min(86vh,900px);border:1px solid var(--line);border-radius:14px;padding:0;background:var(--bg);color:var(--ink);overflow:hidden}
+#recap[open]{display:flex;flex-direction:column}
+#recap::backdrop{background:rgba(10,14,20,.55)}
+#recap h2{font-size:24px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+#recap h3{font-size:16px;margin:16px 0 8px}
+#recap .body{padding:0 20px 14px;overflow:auto;min-height:0}
+#recap .foot{padding:12px 20px;border-top:1px solid var(--line)}
+#recap ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#recap li{display:flex;gap:12px;align-items:center}
+#recap .thumb{flex:0 0 72px}
+#recap .thumb.wide{flex-basis:128px}
+#recap .thumb svg{display:block;width:100%;height:auto}
+.changes{display:grid;gap:8px;font-size:15px}
+.changes div{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.chip2{background:var(--panel);border-radius:6px;padding:1px 8px;white-space:nowrap}
+.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:16px}
+.seats div{display:grid;gap:6px;align-content:start}
+.seats label{font-weight:600}
+.seats span{font-size:14px;line-height:1.4}
+#online .seats span{font-size:16px}
+#online .wrap>p{max-width:640px}
+#netmsg{color:var(--red)}#netmsg:empty{display:none}
+.code{letter-spacing:.12em;font-weight:700;user-select:all}
+[hidden]{display:none!important}
+</style>
+<header><div class="wrap"><h1>Private equity prototype</h1><div class="top"><div id="status"></div><label class="rl">Recaps <select id="recapmode"><option value="each">After every turn</option><option value="mine">Before my turn</option><option value="off">Off</option></select></label><button id="playonline" aria-expanded="false" aria-controls="online" hidden>Online</button><button id="menubtn">Menu</button></div></div></header>
+<section id="setup" hidden></section>
+<section id="online" hidden></section>
+<dialog id="recap" aria-labelledby="rtitle"></dialog>
+<dialog id="menu" class="pop" aria-labelledby="mtitle"><h2 id="mtitle">Private Equity</h2><p class="mute">Buy companies with borrowed money, strip them or build them up, and sell them with as much debt attached as the market will bear.</p><div class="mbtns"><button class="go" id="m_cont" hidden>Continue your game</button><button class="go" id="m_bots">Play against bots</button><button id="m_room">Start a room</button><button id="m_tut">Watch a tutorial</button></div><p id="m_msg" class="mute" role="status"></p></dialog>
+<dialog id="endpop" class="pop" aria-label="Thanks for playing"></dialog>
+<div id="tutdim" hidden></div>
+<section id="tutbox" hidden role="dialog" aria-labelledby="tuttitle"></section>
+
+<style>
+#market{padding:18px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+#track{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
+#track div{border:1px solid var(--line);border-radius:8px;padding:6px 2px;text-align:center;background:var(--bg);font-size:13px;line-height:1.3}
+#track div b{display:block;font-size:20px}
+#track div.on{border:2px solid var(--red);background:light-dark(#fdecee,#3a1418)}
+#track div.on b{color:var(--red)}
+.cards{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px}
+</style>
+<section id="market"><div class="wrap">
+<h2 style="font-size:20px">Market</h2>
+<div id="track"></div>
+<div class="cards" id="mcards"></div>
+</div></section>
+
+<style>
+#act{padding:20px 0;border-bottom:1px solid var(--line)}
+#prompt{font-size:clamp(20px,3vw,26px);font-weight:600;margin-bottom:12px}
+#controls{display:flex;flex-wrap:wrap;gap:8px}
+#form{margin-top:12px;display:grid;gap:12px}
+#form p,#form>label{max-width:640px}
+#form label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.opt{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.opt input{min-height:auto;width:20px;height:20px}
+.picks{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.pick{display:block!important;border:2px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;background:var(--panel)}
+.pick:has(input[type=radio]:checked),.pick:has(.sel:checked){border-color:var(--blue);background:var(--blueBg)}
+.pick .sel{min-height:auto;width:22px;height:22px;margin:0 0 8px;display:block;accent-color:var(--blue)}
+.pick .more{display:grid;gap:6px;margin-top:8px;font-size:14px}
+.pick .more label{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pick .more select,.pick .more input{width:96px}
+#err{color:var(--red);min-height:1.5em}
+#final{display:grid;gap:6px;margin-top:8px}
+#final div{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:8px;background:var(--panel)}
+#final div:first-child{background:var(--blueBg);font-weight:600}
+</style>
+<section id="act"><div class="wrap">
+<div id="prompt"></div>
+<div id="controls"></div>
+<div id="form"></div>
+<div id="err"></div>
+</div></section>
+
+<style>
+.band{padding:20px 0;border-bottom:1px solid var(--line)}
+.band h2{font-size:22px;margin-bottom:10px}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:12px}
+.stats div{font-size:14px;color:var(--mute)}
+.stats b{display:block;font-size:26px;color:var(--ink)}
+.grid{display:flex;flex-wrap:wrap;gap:16px 14px;align-items:flex-start}
+.co{width:clamp(148px,44vw,200px);font-size:14px;line-height:1.35}
+.co.major{width:min(100%,400px)}
+.co.back{width:92px}
+.co svg{display:block;width:100%;height:auto}
+.co .cap{margin-top:6px}
+.co.used svg{opacity:.35}
+.seg{display:inline-flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.opp{display:grid;gap:14px}
+#log{max-height:340px;overflow:auto;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+#log p{margin:2px 0}
+</style>
+<section class="band" id="pf"><div class="wrap">
+<h2>Your portfolio</h2>
+<div class="stats" id="mystats"></div>
+<div id="dkeybox"></div>
+<div class="grid" id="mycos"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Company row</h2>
+<div class="grid" id="row"></div>
+<p class="mute" style="font-size:14px;margin:10px 0 4px">Coming next round<span id="discards"></span></p>
+<div class="grid" id="preview"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The other funds</h2>
+<div class="opp" id="opps"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Major company cards</h2>
+<div class="seg" id="sides"></div>
+<div class="grid" id="majors"></div>
+</div></section>
+
+<section class="band" id="logband"><div class="wrap">
+<h2>Log</h2>
+<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px"><button id="copylog">Copy full log</button><span class="mute" id="logmsg" role="status" style="font-size:14px">Every move since the game started, plus where everyone stood each round.</span></div>
+<textarea id="logtext" hidden readonly aria-label="Full game log"></textarea>
+<div id="log"></div>
+<p class="mute" style="font-size:13px;max-width:760px">Prototype rules: v3.7. Assets cost 4 and strip for 4. Debt leaves your track when you load it onto a company. Assumptions: leftover assets from a merge cost 1 cash in total to lease back, unpaid interest is added to your debt, the debt limit is checked after income and interest, a bankrupt player comes last, minors the bank buys go to the discard pile, merged minors and majors leave the game, in round 1 you can strip only companies you already own to pay for a purchase, bots borrow only up to their usual comfort level to buy, and round 8 has no sale phase: the market card flips, income and interest are paid, then everything is sold and all debt is paid off.</p>
+</div></section>
+
+<script src="peerjs.min.js"></script>
+<script>
+// Game logic for the private equity prototype (rules v3.5). No DOM here so it can be tested headless.
+var PE = (function () {
+  const VERSION = 42;
+  const MULT = [1, 1, 1.5, 2, 2.5, 3, 4];
+  const LOAN = [4.5, 4, 4, 3.5, 3, 3, 2.5]; // cheapest when the market is down
+  const LIMIT = [0, 1, 1, 2, 2, 3, 4]; // debt slots the bank takes per company
+  const ROUNDS = 8, TURNS = 2, NP = 4, ROW = 4, PREVIEW = 4;
+  const STRIP = 4, BUY = 4, FEE = 1, DEBT_MAX = 30;
+  const IND = { H: 'Healthcare', R: 'Retail', E: 'Electronics', D: 'Dining' };
+
+  // seven profiles, the same in every industry. step = debt slot increment; prices = whole, leased, stripped
+  const PROFILES = [
+    { key: 'Starter', av: 3, inc: 4, brand: 1, has: true, step: 1, share: 1, prices: [6, 3, 1] },
+    { key: 'Brand card', av: 1, inc: 2, brand: 4, has: true, step: 1, share: 1, prices: [6, 4, 3] },
+    { key: 'Big Earner', av: 2, inc: 4, brand: 3, has: false, step: 1, share: 1, prices: [5, 3, 2] },
+    { key: "Stripper's dream", av: 4, inc: 5, brand: 1, has: true, step: 1, share: 1, prices: [7, 3, 1] },
+    { key: 'Share-2', av: 3, inc: 4, brand: 2, has: false, step: 2, share: 2, prices: [8, 5, 4] },
+    { key: 'Debt holder', av: 2, inc: 2, brand: 1, has: false, step: 3, share: 1, prices: [4, 3, 1] },
+    { key: 'El Cheapo', av: 1, inc: 2, brand: 1, has: true, step: 1, share: 1, prices: [3, 2, 1] }
+  ];
+  const NAMES = {
+    H: ['Maple Street Clinic', 'Brightwell Pharmacy', 'Cedar Ridge Urgent Care', 'Northgate Imaging', 'Harborview Medical Group', 'Lakeside Care Home', 'Quick Stitch Clinic'],
+    R: ['Corner Mercantile', 'Pennywise Outlet', 'Bluebird Home Goods', 'Fenwick & Sons Hardware', 'Grand Avenue Department Store', 'Oakmont Furniture', 'Bargain Barrel'],
+    E: ['Volt & Wire', 'Pixel Point', 'Signal Hill Audio', 'Orbit Gadgets', 'MegaWatt Superstore', 'Circuit Barn', 'Cable Corner'],
+    D: ['Sunny Side Diner', 'Lucky Noodle', 'Hearth & Barrel', 'Taco Tumbleweed', 'Golden Fork Steakhouse', 'Big Platter Buffet', 'Dot\u2019s Hot Dogs']
+  };
+  // slot = [asset, income, value]; M and C = market share needed on each side (also the debt slot increment)
+  const MAJOR_SIZES = [
+    { size: 'Small', M: 2, C: 3, slots: [[4, 5, 11], [2, 10, 15], [2, 15, 18]] },
+    { size: 'Large', M: 3, C: 4, slots: [[5, 6, 15], [2, 12, 19], [2, 17, 23], [2, 21, 27]] }
+  ];
+  // opponents. style picks the base logic; smart, cap and flip switch on the newer behaviour
+  // set is the bot's strength, from win rates over 36,000 bot games under v3.9: strong 24 to 49%, medium 17 to 18%, weak 14 to 16%
+  const BOTS = {
+    smart: { set: 'Strong', fund: 'Scalpel Capital', label: 'Selective stripper', about: 'strips or leases only when it beats holding', style: 'stripper', smart: true },
+    leaser: { set: 'Strong', fund: 'Leaseback Partners', label: 'Leaser', about: 'borrows up to 14 debt and leases assets from one company to fill or merge others', style: 'builder', lease: true, cap: 14 },
+    stripper: { set: 'Strong', fund: 'Vulture Capital', label: 'Stripper', about: 'strips every company it can', style: 'stripper' },
+    balanced: { set: 'Medium', fund: 'Midway Holdings', label: 'Balanced', about: 'builds, and strips when the market is down', style: 'balanced' },
+    builder: { set: 'Medium', fund: 'Greenfield Partners', label: 'Builder', about: 'merges and fills companies, borrows little', style: 'builder' },
+    gambler: { set: 'Medium', fund: 'All-In Equity', label: 'High roller', about: 'borrows right up to the debt limit', style: 'lev', cap: 30 },
+    flipper: { set: 'Weak', fund: 'Quick Turn Group', label: 'Flipper', about: 'borrows, strips and sells companies fast with debt on them', style: 'lev', cap: 19, flip: true },
+    borrower: { set: 'Weak', fund: 'Leverage Partners', label: 'Borrower', about: 'borrows up to about 19 debt and holds companies', style: 'lev', cap: 19 }
+  };
+  const DEFAULT_BOTS = ['smart', 'leaser', 'stripper'];
+  const botOf = p => BOTS[p.bot] || BOTS[p.style] || {};
+
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const r2 = x => Math.round(x * 2) / 2;
+  const whole = x => { x = Math.floor(Number(x)); return Number.isFinite(x) ? x : 0; };
+  const sum = a => a.reduce((x, y) => x + y, 0);
+
+  function marketDeck() {
+    const c = [];
+    for (const [b, m, n] of [['Bull', 1, 3], ['Bull', 2, 2], ['Bull', 0, 1], ['Bear', -1, 3], ['Bear', -2, 2], ['Bear', 0, 1], ['Bull', 'C', 2], ['Bear', 'C', 2]])
+      for (let i = 0; i < n; i++) c.push({ back: b, move: m });
+    return shuffle(c);
+  }
+  const cardText = c => c.move === 'C' ? 'Correction: 1 step toward the middle' : c.move === 0 ? 'No move' : (c.move > 0 ? 'Up ' : 'Down ') + Math.abs(c.move);
+
+  // seats (online play): four of {name} for a person or {bot}
+  function newGame(bots, seats) {
+    bots = DEFAULT_BOTS.map((d, i) => bots && BOTS[bots[i]] ? bots[i] : d);
+    const S = { v: VERSION, round: 1, act: 0, first: 0, phase: 'action', pos: 3, log: [], comps: {}, players: [], row: [], preview: [], compDeck: [], discard: [], majors: [], auc: null, sales: [], saleIdx: 0, saleSetup: 0, over: false, final: null, seq: 0, playerSales: 0, bankSales: 0 };
+    for (const ind in NAMES) NAMES[ind].forEach((name, k) => {
+      const f = PROFILES[k], id = ind + '-' + (k + 1);
+      S.comps[id] = { id, type: 'minor', name, ind, profile: f.key, share: f.share, brand: f.brand, av: f.av, inc: f.inc, has: f.has, step: f.step, prices: f.prices, state: f.has ? 'whole' : 'empty', dk: 0, owner: null };
+    });
+    for (const ind in NAMES) for (const z of MAJOR_SIZES) S.majors.push({ i: S.majors.length, ind, size: z.size, M: z.M, C: z.C, slots: z.slots, used: false, by: null });
+    const fundName = (k, i) => { const n = bots.slice(0, i).filter(x => x === k).length; return BOTS[k].fund + ['', ' II', ' III'][n]; };
+    if (seats) { bots = seats.filter(x => x.bot).map(x => x.bot); S.first = Math.floor(Math.random() * NP); }
+    const made = bots.map((k, i) => ({ name: fundName(k, i), style: BOTS[k].style, bot: k }));
+    S.players = (seats ? seats.map(x => x.bot ? made.shift() : { name: x.name, style: 'human' }) : [{ name: 'You', style: 'human' }, ...made]).map((p, i) => ({ i, ...p, cash: 0, debt: 0, assets: 0, comps: [] }));
+    const starters = shuffle(['H-1', 'R-1', 'E-1', 'D-1']);
+    S.players.forEach((p, i) => give(S, starters[i], i));
+    S.deck = marketDeck();
+    S.card = S.deck.shift();
+    moveMarket(S, S.card);
+    S.compDeck = shuffle(Object.keys(S.comps).filter(id => !/-1$/.test(id)));
+    S.row = S.compDeck.splice(0, ROW);
+    S.preview = S.compDeck.splice(0, PREVIEW);
+    log(S, 'Setup: market card "' + cardText(S.card) + '". Market at ×' + MULT[S.pos] + '.');
+    S.out = {}; S.passer = null; snapshot(S, 'Start of round 1'); startAuctions(S);
+    return S;
+  }
+
+  // hidden = extra detail that only shows in the copied log
+  function log(S, t, hidden) {
+    t = t.replace(/ from You\b/g, ' from you').replace(/\. You paid off/, '. You paid off');
+    if (/^\s*You\b/.test(t)) t = t.replace(/^(\s*You) bids/, '$1 bid').replace(/^(\s*You) drops/, '$1 drop').replace(/^You is /, 'You are ').replace(' and is bankrupt', ' and are bankrupt').replace('their track', 'your track').replace(/; You won/, '; you won');
+    const e = { n: ++S.seq, r: S.round, t }; if (hidden) e.x = 1; S.log.unshift(e);
+  }
+  const coText = c => c.name + ' [' + IND[c.ind] + (c.type === 'major' ? ' ' + c.size.toLowerCase() + ' ' + (c.side === 'M' ? 'merger' : 'conglomerate') : ', ' + c.profile) + ', ' + stateText(c) + ', income ' + income(c) + ', value ' + price(c) + (c.dk ? ', debt ' + debtOn(c) : '') + ']';
+  function snapshot(S, title) {
+    log(S, title + '. Market ×' + mult(S) + '. Forecast: ' + (S.deck[0] ? S.deck[0].back : 'none') + '. Company row: ' + (S.row.map(id => coText(S.comps[id])).join('; ') || 'empty') + '.', 1);
+    for (const p of S.players) log(S, '  ' + p.name + (p.bot ? ' (' + BOTS[p.bot].label + ')' : '') + ': cash ' + p.cash + ', debt ' + p.debt + ', assets ' + p.assets + '. Companies: ' + (p.comps.map(id => coText(S.comps[id])).join('; ') || 'none') + '.', 1);
+  }
+  function give(S, id, pi) { S.comps[id].owner = pi; S.players[pi].comps.push(id); }
+  function take(S, id) { const c = S.comps[id]; if (typeof c.owner === 'number') { const p = S.players[c.owner]; p.comps = p.comps.filter(x => x !== id); } c.owner = null; }
+  function moveMarket(S, c) {
+    if (c.move === 'C') S.pos += S.pos > 3 ? -1 : S.pos < 3 ? 1 : 0;
+    else S.pos = Math.max(0, Math.min(6, S.pos + c.move));
+  }
+  const curPlayer = S => (S.first + (S.act % NP)) % NP;
+  const mult = S => MULT[S.pos];
+
+  // ---------- company economics ----------
+  // a major keeps w = whole slots and l = leased slots, always whole first, then leased, then empty
+  const leasedSum = c => sum(c.slots.slice(c.w, c.w + c.l).map(s => s[0]));
+  function income(c) {
+    if (c.type === 'minor') return c.state === 'whole' ? c.inc : c.state === 'leased' ? Math.max(0, c.inc - c.av) : 0;
+    const n = c.w + c.l; return n ? Math.max(0, c.slots[n - 1][1] - leasedSum(c)) : 0;
+  }
+  function price(c) {
+    if (c.type === 'minor') return c.prices[c.state === 'whole' ? 0 : c.state === 'leased' ? 1 : 2];
+    return (c.w ? c.slots[c.w - 1][2] : c.base) + c.brand; // a major's namesake brand power is a bonus on every sale to the bank
+  }
+  const debtOn = c => c.dk * c.step;
+  function stateText(c) {
+    if (c.type === 'minor') return c.state === 'whole' ? 'whole asset ' + c.av : c.state === 'leased' ? 'leased asset ' + c.av : 'empty slot (asset ' + c.av + ')';
+    return c.w + ' whole, ' + c.l + ' leased, ' + (c.slots.length - c.w - c.l) + ' empty slots';
+  }
+  const hasWhole = c => c.type === 'minor' ? c.state === 'whole' : c.w > 0;
+  const hasLeased = c => c.type === 'minor' ? c.state === 'leased' : c.l > 0;
+  const wholeSlots = c => c.type === 'minor' ? (c.state === 'whole' ? 1 : 0) : c.w;
+  const openSlots = c => c.type === 'minor' ? (c.state === 'whole' ? 0 : 1) : c.slots.length - c.w;
+  const slotSum = (c, a, b) => sum(c.slots.slice(a, b).map(s => s[0]));
+  const clampN = (n, max) => Math.max(1, Math.min(max, n === undefined ? 1 : whole(n)));
+  // assets needed to fill the next n open slots (leftmost leased or empty first); 0 if full
+  function needs(c, n) {
+    const open = openSlots(c); if (!open) return 0; n = clampN(n, open);
+    return c.type === 'minor' ? c.av : slotSum(c, c.w, c.w + n);
+  }
+  // Stripping takes whole slots from the right. Leased assets slide left; where they don't cover a bigger slot,
+  // part of the whole asset is leased back instead so the slot stays full. fee = slots topped up that way.
+  function stripPlan(c, n) {
+    const have = wholeSlots(c); if (!have) return null; n = clampN(n, have);
+    if (c.type === 'minor') return { n, strip: c.av, lease: 0, fee: 0 };
+    let strip = 0, lease = 0, fee = 0;
+    for (let k = 0; k < n; k++) { const s = c.slots[c.w - k + c.l - 1][0], d = c.slots[c.w - k - 1][0] - s; strip += s; lease += d; if (d) fee += FEE; }
+    return { n, strip, lease, fee };
+  }
+  // assets gained by leasing back n whole slots, rightmost first
+  function leaseSize(c, n) { const have = wholeSlots(c); if (!have) return 0; n = clampN(n, have); return c.type === 'minor' ? c.av : slotSum(c, c.w - n, c.w); }
+  function bracket(d) { return d >= 25 ? 8 : d >= 20 ? 5 : d >= 15 ? 3 : d >= 10 ? 1 : 0; }
+  // price at which selling to a player equals the bank's deal at today's market, with k debt slots covered
+  function bankMatch(S, c, k) { return r2(price(c) * mult(S) - Math.max(0, k - LIMIT[S.pos]) * c.step); }
+
+  // ---------- actions (return error string or null) ----------
+  function mine(S, pi, id) { const c = S.comps[id]; return c && c.owner === pi ? c : null; }
+  const maxLoans = p => Math.max(0, Math.floor((DEBT_MAX - p.debt) / 5));
+  function A_loans(S, pi, n) {
+    n = Math.max(1, whole(n)); const p = S.players[pi], most = maxLoans(p);
+    if (n > most) return most ? 'The debt limit is ' + DEBT_MAX + '. You can take ' + most + ' more loan' + (most > 1 ? 's' : '') + '.' : 'Another loan would put you over the debt limit of ' + DEBT_MAX + '.';
+    p.debt += 5 * n; p.cash = r2(p.cash + LOAN[S.pos] * n);
+    log(S, p.name + ' took ' + n + ' loan' + (n > 1 ? 's' : '') + ' (+' + 5 * n + ' debt, +' + LOAN[S.pos] * n + ' cash).');
+    return null;
+  }
+  // n = debt on the player's track, slots = {companyId: debt slots to clear}
+  function A_pay(S, pi, n, slots) {
+    const p = S.players[pi]; n = Math.max(0, whole(n)); slots = slots || {};
+    if (n > p.debt) return 'You only have ' + p.debt + ' debt on your track.';
+    let cost = n; const parts = [];
+    for (const id in slots) {
+      const c = mine(S, pi, id), k = whole(slots[id]); if (!c || k <= 0) continue;
+      if (k > c.dk) return c.name + ' doesn\u2019t have that much debt on it.';
+      cost += k * c.step; parts.push([c, k]);
+    }
+    if (!cost) return 'Choose some debt to pay off.';
+    if (cost > p.cash) return 'That costs ' + cost + ' and you have ' + p.cash + ' cash.';
+    p.debt -= n; p.cash = r2(p.cash - cost); parts.forEach(([c, k]) => { c.dk -= k; });
+    log(S, p.name + ' paid off ' + cost + ' debt' + (parts.length ? ', including debt on ' + parts.map(x => x[0].name).join(', ') : '') + '.'); return null;
+  }
+  const slotText = n => n > 1 ? n + ' slots' : 'a slot';
+  function A_strip(S, pi, id, n) {
+    const p = S.players[pi], c = mine(S, pi, id); if (!c || !hasWhole(c)) return 'No whole asset to strip.';
+    const pl = stripPlan(c, n), got = STRIP * pl.strip;
+    if (c.type === 'minor') c.state = 'empty'; else c.w -= pl.n;
+    p.cash = r2(p.cash + got - pl.fee); p.assets += pl.lease;
+    log(S, p.name + ' stripped ' + pl.strip + ' in assets from ' + c.name + ' for ' + got + (pl.lease ? ' and leased back the other ' + pl.lease : '') + '.'); return null;
+  }
+  function A_lease(S, pi, id, n) {
+    const p = S.players[pi], c = mine(S, pi, id); if (!c || !hasWhole(c)) return 'No whole asset to lease.';
+    n = clampN(n, wholeSlots(c)); if (p.cash < FEE * n) return 'You need ' + FEE * n + ' cash for the fee.';
+    const v = leaseSize(c, n);
+    if (c.type === 'minor') c.state = 'leased'; else { c.w -= n; c.l += n; }
+    p.cash = r2(p.cash - FEE * n); p.assets += v;
+    log(S, p.name + ' leased back ' + v + ' in assets from ' + c.name + ' for ' + FEE * n + '.'); return null;
+  }
+  // fill the next n open slots using `own` assets from the track and buying the rest
+  function A_place(S, pi, id, own, n) {
+    const p = S.players[pi], c = mine(S, pi, id); if (!c) return 'Pick one of your companies.';
+    if (!openSlots(c)) return 'That company has no open slot.';
+    n = clampN(n, openSlots(c)); const v = needs(c, n);
+    own = Math.max(0, Math.min(whole(own), v)); if (own > p.assets) return 'You only have ' + p.assets + ' in assets.';
+    const cost = BUY * (v - own); if (cost > p.cash) return 'Buying the other ' + (v - own) + ' costs ' + cost + ' and you have ' + p.cash + ' cash.';
+    p.assets -= own; p.cash = r2(p.cash - cost);
+    if (c.type === 'minor') c.state = 'whole'; else { c.l = Math.max(0, c.l - n); c.w += n; }
+    log(S, p.name + ' filled ' + slotText(n) + ' on ' + c.name + ' with ' + v + ' in assets' + (cost ? ', buying ' + (v - own) + ' for ' + cost : '') + '.'); return null;
+  }
+  function A_sellAssets(S, pi, n) {
+    const p = S.players[pi]; n = whole(n); if (n <= 0) return 'Choose how many assets to sell.';
+    if (n > p.assets) return 'You only have ' + p.assets + ' in assets.';
+    const tot = n * mult(S); p.assets -= n; p.cash = r2(p.cash + tot);
+    log(S, p.name + ' sold ' + n + ' in assets at ×' + mult(S) + ' for ' + tot + '.'); return null;
+  }
+  function A_squeeze(S, pi, id) {
+    const p = S.players[pi], c = mine(S, pi, id); if (!c) return 'Pick one of your companies.';
+    if (c.type !== 'major') return 'Only majors can be squeezed.';
+    if (c.dk >= 4) return 'All of its debt slots are full, so it can\u2019t be squeezed.';
+    const g = Math.floor(income(c) / 2); p.cash = r2(p.cash + g); c.dk++; // squeezing adds one debt slot to the major
+    log(S, p.name + ' squeezed ' + c.name + ' for ' + g + ', adding ' + c.step + ' debt to it.'); return null;
+  }
+  // passing ends your turns for the round; the first to pass, other than the current first player, goes first next round
+  function A_pass(S, pi) {
+    const claim = S.passer == null && pi !== S.first; S.out[pi] = true; if (claim) S.passer = pi;
+    log(S, S.players[pi].name + ' passed' + (claim ? ' first and will take the first player marker next round.' : '.')); return null;
+  }
+
+  // ids = minors, mi = major card index, side 'M'|'C', nameId = namesake, extra = 'strip'|'lease' for leftover whole assets
+  function mergePlan(S, pi, ids, mi, side, nameId, extra) {
+    const p = S.players[pi], card = S.majors[mi];
+    if (!card || card.used) return { err: 'That major card is taken.' };
+    const cs = ids.map(id => S.comps[id]);
+    if (cs.length < 2) return { err: 'Pick at least two minors.' };
+    if (cs.some(c => !c || c.owner !== pi || c.type !== 'minor')) return { err: 'Pick only your own minors.' };
+    const inds = cs.map(c => c.ind);
+    if (side === 'M') { if (inds.some(x => x !== card.ind)) return { err: 'A merger needs all its minors from ' + IND[card.ind] + '.' }; }
+    else { if (new Set(inds).size !== inds.length) return { err: 'A conglomerate needs minors from different industries.' }; if (!inds.includes(card.ind)) return { err: 'Include a ' + IND[card.ind] + ' minor.' }; }
+    const need = card[side], slots = card.slots, share = sum(cs.map(c => c.share));
+    if (cs.length > need) return { err: 'This side holds at most ' + need + ' companies.' };
+    if (share < need) return { err: 'Needs ' + need + ' market share; you have ' + share + '.' };
+    let namesake = side === 'C' ? cs.find(c => c.ind === card.ind) : cs.find(c => c.id === nameId);
+    if (!namesake) namesake = cs.slice().sort((a, b) => b.brand - a.brand)[0];
+    let pool = sum(cs.filter(c => c.state === 'whole').map(c => c.av)), leased = sum(cs.filter(c => c.state === 'leased').map(c => c.av));
+    const short = Math.max(0, slots[0][0] - pool), own = Math.min(short, p.assets), bought = short - own, cost = bought * BUY;
+    if (cost > p.cash) return { err: 'The first slot needs ' + bought + ' more in assets, which costs ' + cost + '. You have ' + p.cash + ' cash.' };
+    pool += short;
+    let w = 0, l = 0;
+    while (w < slots.length && pool >= slots[w][0]) pool -= slots[w++][0];
+    while (w + l < slots.length && leased >= slots[w + l][0]) leased -= slots[w + l++][0];
+    if (pool && extra === 'lease' && p.cash - cost < FEE) extra = 'strip';
+    const debt = sum(cs.map(debtOn));
+    if (debt && p.debt + debt > DEBT_MAX) return { err: 'The ' + debt + ' debt on these companies would put you over the limit of ' + DEBT_MAX + '.' };
+    const major = { id: 'M' + card.i, type: 'major', name: namesake.name, ind: card.ind, size: card.size, side, share, brand: namesake.brand, base: card.size === 'Small' ? 3 : 4, slots, w, l, step: need, need, dk: 0, parts: ids.slice(), owner: null };
+    return { ok: true, card, cs, major, own, bought, cost, left: pool, extra: extra === 'lease' ? 'lease' : 'strip', debt };
+  }
+  function A_merge(S, pi, ids, mi, side, nameId, extra) {
+    const pl = mergePlan(S, pi, ids, mi, side, nameId, extra); if (pl.err) return pl.err;
+    const p = S.players[pi];
+    p.assets -= pl.own; p.cash = r2(p.cash - pl.cost); p.debt += pl.debt;
+    if (pl.left) { if (pl.extra === 'lease') { p.cash = r2(p.cash - FEE); p.assets += pl.left; } else p.cash = r2(p.cash + STRIP * pl.left); }
+    ids.forEach(id => { take(S, id); S.comps[id].owner = 'merged'; S.comps[id].dk = 0; });
+    pl.card.used = true; pl.card.by = pi;
+    S.comps[pl.major.id] = pl.major; give(S, pl.major.id, pi);
+    log(S, p.name + ' merged ' + pl.cs.map(c => c.name).join(', ') + ' into ' + pl.major.name + ' (' + IND[pl.card.ind] + ' ' + pl.card.size.toLowerCase() + ' ' + (side === 'M' ? 'merger' : 'conglomerate') + ')' +
+      (pl.cost ? ', buying ' + pl.bought + ' in assets for ' + pl.cost : '') + (pl.left ? (pl.extra === 'lease' ? ', leasing back the ' + pl.left + ' left over' : ', stripping the ' + pl.left + ' left over for ' + STRIP * pl.left) : '') + (pl.debt ? '; ' + pl.debt + ' debt moved to their track' : '') + '.');
+    return null;
+  }
+  function possibleMerges(S, pi) {
+    const mins = S.players[pi].comps.map(id => S.comps[id]).filter(c => c.type === 'minor'), out = [], n = mins.length;
+    for (let m = 1; m < (1 << n); m++) {
+      const s = mins.filter((_, i) => m & (1 << i)); if (s.length < 2 || s.length > 4) continue;
+      for (const card of S.majors) if (!card.used) for (const side of ['M', 'C']) {
+        const ids = s.map(c => c.id), pl = mergePlan(S, pi, ids, card.i, side, null, 'strip');
+        if (pl.ok) out.push({ ids, mi: card.i, side, pl });
+      }
+    }
+    return out;
+  }
+
+  // ---------- turn flow ----------
+  function afterAction(S) {
+    if (S.over) return;
+    do S.act++; while (S.act < NP * TURNS && S.out[curPlayer(S)]);
+    if (S.act >= NP * TURNS) startSales(S);
+  }
+  // ---------- auctions at the start of the round: in turn order, each player may nominate one company ----------
+  function startAuctions(S) { S.noms = []; for (let k = 0; k < NP; k++) S.noms.push((S.first + k) % NP); nextNomination(S); }
+  function nextNomination(S) { S.auc = null; S.phase = S.noms.length && S.row.length ? 'nominate' : 'action'; }
+  function skipNomination(S, pi) { S.noms.shift(); log(S, S.players[pi].name + ' didn\u2019t nominate a company.'); nextNomination(S); }
+  // in round 1 only, the winner may take loans and strip to pay, so that counts toward what they can bid
+  function buyPower(S, p) {
+    if (S.round > 1) return p.cash;
+    return r2(p.cash + LOAN[S.pos] * maxLoans(p) + sum(p.comps.map(id => S.comps[id]).filter(hasWhole).map(c => STRIP * stripPlan(c, wholeSlots(c)).strip)));
+  }
+  const bidLimit = (S, p) => { // bots won't borrow right up to the limit just to buy
+    if (p.style === 'human' || S.round > 1) return buyPower(S, p);
+    const cap = Math.max(10, botOf(p).cap || 0), strip = p.style === 'stripper' ? sum(p.comps.map(id => S.comps[id]).filter(hasWhole).map(c => STRIP * stripPlan(c, wholeSlots(c)).strip)) : 0;
+    return p.cash + LOAN[S.pos] * Math.max(0, Math.floor((cap - p.debt) / 5)) + strip;
+  };
+  function payForCompany(S) {
+    const a = S.auc, c = S.comps[a.id], p = S.players[a.hb];
+    if (p.cash < a.high) return 'You need ' + a.high + ' cash and have ' + p.cash + '.';
+    p.cash = r2(p.cash - a.high); give(S, a.id, a.hb);
+    log(S, p.name + ' won ' + c.name + ' for ' + a.high + (c.has ? ', with its asset' : ', empty') + (a.by !== a.hb ? ' (nominated by ' + (S.players[a.by].name === 'You' ? 'you' : S.players[a.by].name) + ')' : '') + '.');
+    nextNomination(S); return null;
+  }
+  function botRaise(S) {
+    const p = S.players[S.auc.hb], need = S.auc.high;
+    if (p.style === 'stripper') for (const id of p.comps) if (p.cash < need && hasWhole(S.comps[id])) A_strip(S, p.i, id, 9);
+    if (p.cash < need) A_loans(S, p.i, Math.min(maxLoans(p), Math.ceil((need - p.cash) / LOAN[S.pos])));
+    payForCompany(S);
+  }
+  // happens once, at the end of each round
+  function refillRow(S) {
+    const draw = () => { // when the deck runs out, the shuffled discards become the new deck
+      if (!S.compDeck.length && S.discard && S.discard.length) { S.compDeck = shuffle(S.discard); S.discard = []; log(S, 'The company deck ran out, so ' + S.compDeck.length + ' discarded compan' + (S.compDeck.length > 1 ? 'ies were' : 'y was') + ' shuffled into a new deck.'); }
+      return S.compDeck.shift();
+    };
+    for (let id; S.row.length < ROW && (id = S.preview.shift() || draw());) S.row.push(id);
+    for (let id; S.preview.length < PREVIEW && (id = draw());) S.preview.push(id);
+  }
+  function startFloat(S, pi, id, start) {
+    const c = S.comps[id], p = S.players[pi];
+    if (!S.row.includes(id)) return 'Pick a company from the row.';
+    start = Math.max(0, r2(Number(start) || 0));
+    if (start > buyPower(S, p)) return 'You can\u2019t open above what you can pay (' + buyPower(S, p) + ').';
+    S.noms.shift();
+    S.row = S.row.filter(x => x !== id);
+    const order = []; for (let k = 1; k <= NP; k++) order.push((pi + k) % NP);
+    S.auc = { kind: 'float', id, seller: null, high: start, hb: pi, order, out: [], ptr: 0, open: start, by: pi };
+    S.phase = 'auction';
+    log(S, p.name + ' nominated ' + c.name + ' at ' + start + '.');
+    return null;
+  }
+  function aucNext(S) {
+    const a = S.auc, n = a.order.length; if (aucDone(S)) return null;
+    for (let k = 0; k < n; k++) { const c = a.order[(a.ptr + k) % n]; if (a.out.includes(c) || c === a.hb) continue; a.ptr = (a.ptr + k) % n; return c; }
+    return null;
+  }
+  function aucMin(S) { const a = S.auc; return a.hb == null ? a.open : a.high + 0.5; }
+  function aucBid(S, pi, amt) {
+    const a = S.auc, p = S.players[pi]; amt = Math.max(aucMin(S), r2(Number(amt) || 0));
+    const most = a.kind === 'float' ? buyPower(S, p) : p.cash;
+    if (amt > 0 && amt > most) return S.round === 1 && a.kind === 'float' ? 'The most you can raise is ' + most + '.' : 'You only have ' + most + ' cash.';
+    a.high = amt; a.hb = pi; a.ptr = (a.ptr + 1) % a.order.length;
+    log(S, '  ' + p.name + ' bids ' + amt + '.'); return null;
+  }
+  function aucPass(S, pi) { const a = S.auc; a.out.push(pi); a.ptr = (a.ptr + 1) % a.order.length; log(S, '  ' + S.players[pi].name + ' drops out.'); }
+  function aucDone(S) { const a = S.auc; return !a.order.some(x => !a.out.includes(x) && x !== a.hb); }
+  function aucResolve(S) {
+    const a = S.auc, c = S.comps[a.id];
+    if (a.kind === 'float') {
+      if (S.players[a.hb].cash < a.high) { S.phase = 'raise'; return; }
+      payForCompany(S);
+    } else {
+      const sale = S.sales[S.saleIdx];
+      if (a.hb != null) {
+        const buyer = S.players[a.hb], seller = S.players[sale.pi];
+        buyer.cash = r2(buyer.cash - a.high); seller.cash = r2(seller.cash + a.high);
+        take(S, a.id); give(S, a.id, a.hb); sale.sold = true; S.playerSales++;
+        log(S, buyer.name + ' bought ' + c.name + ' from ' + seller.name + ' for ' + a.high + (c.dk ? ', with ' + debtOn(c) + ' debt parked on it.' : '.'));
+      } else log(S, 'No player bought ' + c.name + '.');
+      S.auc = null; S.saleIdx++; nextSale(S);
+    }
+  }
+
+  // ---------- end of round ----------
+  // end of round: income first; the last round stops there and goes to the final sell-off
+  function startSales(S) {
+    collectIncome(S);
+    if (S.round >= ROUNDS) {
+      S.sales = []; log(S, 'The last round is over: no company sales and no interest.');
+      if (S.deck.length) { S.card = S.deck.shift(); moveMarket(S, S.card); log(S, 'Final market card: ' + S.card.back + ' back, "' + cardText(S.card) + '". Market now ×' + MULT[S.pos] + '.'); }
+      return endGame(S);
+    }
+    S.phase = 'saleSetup'; S.saleSetup = 0; S.sales = []; S.saleIdx = 0; log(S, 'Round ' + S.round + ': time to sell companies.'); }
+  const setupPlayer = S => (S.first + S.saleSetup) % NP;
+  // list = [{id, k: debt slots covered in total, open}]; debt leaves the seller's track here
+  function declareSales(S, pi, list) {
+    const p = S.players[pi]; let add = 0;
+    for (const s of list) {
+      const c = mine(S, pi, s.id); if (!c) return 'Pick only your own companies.';
+      s.k = Math.max(c.dk, Math.min(4, whole(s.k))); add += (s.k - c.dk) * c.step;
+    }
+    if (add > p.debt) return 'You\u2019re adding ' + add + ' debt but only have ' + p.debt + ' on your track.';
+    const offer = -sum(list.map(s => Math.min(0, r2(Number(s.open) || 0))));
+    if (offer > p.cash) return 'You\u2019re offering buyers ' + offer + ' but only have ' + p.cash + ' cash.';
+    for (const s of list) { S.comps[s.id].dk = s.k; S.sales.push({ pi, id: s.id, open: r2(Number(s.open) || 0), sold: false }); }
+    p.debt -= add;
+    if (list.length) log(S, p.name + ' put up ' + list.map(s => S.comps[s.id].name + (s.k ? ' (' + debtOn(S.comps[s.id]) + ' debt)' : '')).join(', ') + '.');
+    S.saleSetup++;
+    if (S.saleSetup >= NP) { S.phase = 'sale'; nextSale(S); }
+    return null;
+  }
+  function nextSale(S) {
+    if (S.saleIdx >= S.sales.length) return bankRound(S);
+    const s = S.sales[S.saleIdx], c = S.comps[s.id], others = [];
+    s.open = Math.max(s.open, -S.players[s.pi].cash); // can't pay a buyer more than you have
+    for (let k = 1; k < NP; k++) others.push((s.pi + k) % NP);
+    S.auc = { kind: 'sale', id: s.id, seller: s.pi, high: null, hb: null, order: others, out: [], ptr: 0, open: s.open };
+    S.phase = 'auction';
+    log(S, 'Auction: ' + c.name + ' from ' + S.players[s.pi].name + ', opening at ' + s.open + (c.dk ? ', carrying ' + debtOn(c) + ' debt.' : '.'));
+  }
+  function bankRound(S) {
+    S.phase = 'resolving';
+    if (S.deck.length) { S.card = S.deck.shift(); moveMarket(S, S.card); log(S, 'Market card: ' + S.card.back + ' back, "' + cardText(S.card) + '". Market now ×' + MULT[S.pos] + ', loans pay ' + LOAN[S.pos] + ', bank takes ' + LIMIT[S.pos] + ' debt slot' + (LIMIT[S.pos] === 1 ? '' : 's') + '.'); }
+    for (const s of S.sales) {
+      if (s.sold) continue;
+      const c = S.comps[s.id], p = S.players[s.pi], val = price(c) * mult(S), k = Math.min(c.dk, LIMIT[S.pos]);
+      let over = (c.dk - k) * c.step; const taken = k * c.step;
+      p.cash = r2(p.cash + val);
+      const pay = Math.min(over, Math.max(0, Math.floor(p.cash))); over -= pay; p.cash = r2(p.cash - pay); p.debt += over;
+      take(S, s.id); c.owner = 'bank'; c.dk = 0; S.bankSales++;
+      if (c.type === 'minor') { c.state = c.has ? 'whole' : 'empty'; (S.discard = S.discard || []).push(c.id); }
+      log(S, 'The bank bought ' + c.name + ' from ' + p.name + ' for ' + val + (taken ? ' and took ' + taken + ' debt' : '') + '.' + (pay ? ' ' + p.name + ' paid off the other ' + pay + '.' : '') + (over ? ' ' + over + ' debt went back on their track.' : ''));
+    }
+    interestPhase(S);
+  }
+  function collectIncome(S) {
+    for (const p of S.players) { const inc = sum(p.comps.map(id => income(S.comps[id]))); p.cash = r2(p.cash + inc); log(S, p.name + ': income ' + inc + '.'); }
+  }
+  function interestPhase(S) {
+    for (const p of S.players) {
+      const int = bracket(p.debt), paid = Math.min(int, Math.max(0, p.cash)); p.cash = r2(p.cash - paid); p.debt += Math.ceil(int - paid);
+      log(S, p.name + ': interest ' + int + (int - paid ? ' (' + Math.ceil(int - paid) + ' added to debt)' : '') + '.');
+    }
+    S.fireQ = []; for (let k = 0; k < NP; k++) { const i = (S.first + k) % NP; if (S.players[i].debt > DEBT_MAX) S.fireQ.push(i); }
+    nextFire(S);
+  }
+  // ---------- over the debt limit: pay back down to 30 with cash, track assets or stripped assets, or go bankrupt ----------
+  const overBy = p => Math.max(0, p.debt - DEBT_MAX);
+  function canRaise(S, p) { // the most cash a player could have by selling and stripping everything
+    return Math.floor(p.cash + p.assets * mult(S) + sum(p.comps.map(id => S.comps[id]).filter(hasWhole).map(c => { const x = stripPlan(c, wholeSlots(c)); return STRIP * x.strip + x.lease * mult(S) - x.fee; })));
+  }
+  function nextFire(S) {
+    while (S.fireQ.length && !overBy(S.players[S.fireQ[0]])) S.fireQ.shift();
+    if (!S.fireQ.length) return nextRound(S);
+    const p = S.players[S.fireQ[0]]; S.phase = 'fire';
+    if (canRaise(S, p) < overBy(p)) {
+      log(S, p.name + ' can\u2019t get back to ' + DEBT_MAX + ' debt and is bankrupt. The game ends.'); S.bankrupt = p.i; return endGame(S);
+    }
+    log(S, p.name + ' is over the debt limit and must pay off ' + overBy(p) + ' debt now.');
+  }
+  function firePay(S) {
+    const p = S.players[S.fireQ[0]], n = overBy(p); if (p.cash < n) return 'You need ' + n + ' cash and have ' + p.cash + '.';
+    p.cash = r2(p.cash - n); p.debt -= n; log(S, p.name + ' paid off ' + n + ' debt.'); nextFire(S); return null;
+  }
+  function botFire(S) {
+    const p = S.players[S.fireQ[0]];
+    while (p.cash < overBy(p)) {
+      if (p.assets) A_sellAssets(S, p.i, Math.min(p.assets, Math.ceil((overBy(p) - p.cash) / mult(S))));
+      else A_strip(S, p.i, p.comps.map(id => S.comps[id]).filter(hasWhole).sort((a, b) => income(a) - income(b))[0].id, 1);
+    }
+    firePay(S);
+  }
+  function nextRound(S) {
+    refillRow(S); S.round++; S.first = S.passer == null ? (S.first + 1) % NP : S.passer; S.passer = null; S.out = {}; S.act = 0;
+    log(S, '— Round ' + S.round + ' begins. ' + S.players[S.first].name + (S.players[S.first].name === 'You' ? ' go first. —' : ' goes first. —'));
+    snapshot(S, 'Start of round ' + S.round); startAuctions(S);
+  }
+  // sells everything at the current market, then every debt, on the track or parked on a company, costs 1 cash
+  function liquidation(S, p) {
+    const m = mult(S), cs = p.comps.map(id => S.comps[id]);
+    const assets = p.assets * m, companies = sum(cs.map(c => price(c) * m));
+    const debt = p.debt + sum(cs.map(debtOn));
+    return { cash: p.cash, assets, companies, debt, total: r2(p.cash + assets + companies - debt) };
+  }
+  function endGame(S) {
+    snapshot(S, 'Before the final sell-off'); S.over = true; S.phase = 'over';
+    S.final = S.players.map(p => ({ name: p.name, bankrupt: S.bankrupt === p.i, ...liquidation(S, p), whole: r2(p.assets + sum(p.comps.map(id => S.comps[id]).map(c => c.type === 'minor' ? (c.state === 'whole' ? c.av : 0) : sum(c.slots.slice(0, c.w).map(s => s[0]))))) }))
+      .sort((a, b) => a.bankrupt - b.bankrupt || b.total - a.total || a.whole - b.whole || b.debt - a.debt); // ties: fewest whole assets, then most debt, both before the sell-off
+    const [x, y] = S.final, tied = !y.bankrupt && x.total === y.total;
+    S.tie = !tied ? '' : x.whole !== y.whole ? 'the tiebreaker: fewest whole assets (' + x.whole + ' against ' + y.whole + ')' : x.debt !== y.debt ? 'the second tiebreaker: most debt (' + x.debt + ' against ' + y.debt + ')' : 'a shared result: every tiebreaker is tied too';
+    for (const f of S.final) log(S, '  ' + f.name + ': ' + (f.bankrupt ? 'bankrupt' : f.total) + ' (cash ' + f.cash + ' + assets ' + f.assets + ' + companies ' + f.companies + ' - debt ' + f.debt + ')', 1);
+    log(S, 'Game over. ' + S.final[0].name + (S.final[0].name === 'You' ? ' win' : ' wins') + ' with ' + S.final[0].total + (S.tie ? ', on ' + S.tie : '') + '.');
+  }
+
+  // ---------- bots ----------
+  const roundsLeft = S => ROUNDS - S.round + 1;
+  const horizon = S => Math.min(roundsLeft(S), 3);
+  const basic = (S, c) => price(c) * mult(S) + income(c) * horizon(S);
+  // what an empty minor gains if it's filled on the player's next turn; assets are only worth buying if there's time to earn them back
+  function fillGain(S, c, nextRoundOnly) {
+    const later = nextRoundOnly || S.act >= NP || S.phase === 'saleSetup' || (S.auc && S.auc.kind === 'sale'), rounds = roundsLeft(S) - (later ? 1 : 0);
+    if (rounds < 1) return -99;
+    return (c.prices[0] - c.prices[2]) * mult(S) + c.inc * Math.min(rounds, 3) - BUY * c.av;
+  }
+  function worth(S, pi, c) {
+    const p = S.players[pi], st = p.style; let w = basic(S, c);
+    if (st === 'stripper' && c.type === 'minor' && c.state === 'empty') w *= 0.6; // strippers never fill companies, so this is only a place to put debt
+    else if (c.type === 'minor' && c.state === 'empty') w += Math.max(0, Math.min(fillGain(S, c), p.cash >= BUY * c.av ? 99 : fillGain(S, c) / 2));
+    if (st === 'stripper' && hasWhole(c)) w = Math.max(w, STRIP * stripPlan(c, 9).strip + (c.type === 'minor' ? c.prices[2] : c.base + c.brand) * mult(S));
+    const bank = S.round < (S.auc && S.auc.kind === 'sale' ? ROUNDS - 1 : ROUNDS) ? LIMIT[S.pos] : 0; // the bank takes no debt after the round 7 sales
+    if (st !== 'builder') w += Math.min(p.debt, bank * c.step) * 0.5; // room to unload debt
+    if (st === 'builder' && roundsLeft(S) > 2 && p.comps.some(id => S.comps[id].ind === c.ind)) w *= 1.2; // merger pieces, while there's time to merge
+    if (!income(c) && c.type === 'minor' && typeof c.owner === 'number') w *= st === 'stripper' ? 0.2 : 0.6; // a shell is only worth its resale
+    w *= st === 'lev' ? 0.95 : st === 'stripper' ? 0.75 : st === 'builder' ? 0.9 : 0.8;
+    return Math.floor(2 * (w - Math.max(0, c.dk - bank) * c.step)) / 2;
+  }
+  function borrow(S, pi, n) { n = Math.min(n, maxLoans(S.players[pi])); return n > 0 && A_loans(S, pi, n) === null; }
+  // extra first choices for the borrowing bots; true if it used the action
+  function leverFirst(S, pi, b) {
+    const p = S.players[pi], m = mult(S), R = roundsLeft(S);
+    if (R >= 3 && p.cash < 8 && borrow(S, pi, Math.min(Math.ceil((18 - p.cash) / LOAN[S.pos]), Math.floor((b.cap - p.debt) / 5)))) return true;
+    if (b.flip && S.act >= NP) {
+      const t = p.comps.map(id => S.comps[id]).filter(hasWhole).map(c => ({ c, v: STRIP * stripPlan(c, 9).strip + ((c.type === 'minor' ? c.prices[2] : c.base + c.brand) - price(c)) * m })).sort((x, y) => y.v - x.v)[0];
+      if (t && t.v > 1) { A_strip(S, pi, t.c.id, 9); return true; }
+    }
+    return false;
+  }
+  // best of hold, strip or lease for each company; null if holding wins everywhere
+  function bestCut(S, p, cs) {
+    const m = mult(S), R = roundsLeft(S); let best = null;
+    for (const c of cs.filter(hasWhole)) {
+      const n = wholeSlots(c), hold = price(c) * m + income(c) * R, low = c.type === 'minor' ? c.prices[2] : c.base + c.brand;
+      const sv = STRIP * stripPlan(c, n).strip + low * m;
+      const lc = c.type === 'minor' ? Object.assign({}, c, { state: 'leased' }) : Object.assign({}, c, { w: 0, l: c.w + c.l });
+      const lv = p.cash >= n ? leaseSize(c, n) * m - n + price(lc) * m + income(lc) * R : -99;
+      const v = Math.max(sv, lv) - hold; if (v > 0 && (!best || v > best.v)) best = { v, id: c.id, n, lease: lv > sv };
+    }
+    const squeeze = Math.floor(Math.max(0, ...cs.filter(c => c.type === 'major').map(income)) / 2); // the same action could squeeze instead
+    return best && best.v > squeeze ? best : null;
+  }
+  // ---- leaser: looks one step ahead, so it can lease an asset now and use it next turn ----
+  const worthNow = (S, p) => p.cash + p.assets * mult(S) - p.debt + sum(p.comps.map(id => { const c = S.comps[id]; return price(c) * mult(S) + income(c) * Math.min(roundsLeft(S), 4) - debtOn(c); }));
+  // a small copy holding only what one player's merges, leases and placements touch
+  function trial(S, pi) {
+    const p = S.players[pi], players = []; players[pi] = Object.assign({}, p, { comps: p.comps.slice() });
+    const comps = {}; for (const id of p.comps) comps[id] = Object.assign({}, S.comps[id]);
+    return { pos: S.pos, round: S.round, players, comps, majors: S.majors.map(k => Object.assign({}, k)), log: [], seq: 0 };
+  }
+  function bestUse(S, pi) { // best merge or placement available right now
+    const p = S.players[pi], base = worthNow(S, p); let best = { gain: 0 };
+    const tryIt = act => { const T = trial(S, pi); if (act(T)) return; const gain = worthNow(T, T.players[pi]) - base; if (gain > best.gain) best = { gain, act }; };
+    for (const x of possibleMerges(S, pi)) for (const ex of x.pl.left ? ['strip', 'lease'] : ['strip']) tryIt(T => A_merge(T, pi, x.ids, x.mi, x.side, null, ex));
+    for (const id of p.comps) { const c = S.comps[id]; for (let n = 1; n <= openSlots(c); n++) { const own = Math.min(p.assets, needs(c, n)); if (BUY * (needs(c, n) - own) > p.cash) break; tryIt(T => A_place(T, pi, id, own, n)); } }
+    return best;
+  }
+  function leaseAhead(S, pi) {
+    const p = S.players[pi], now = bestUse(S, pi), turns = (ROUNDS - S.round) * TURNS + (S.act < NP ? 1 : 0);
+    let plan = null;
+    if (turns > 0) for (const id of p.comps) for (let n = 1; n <= wholeSlots(S.comps[id]) && n * FEE <= p.cash; n++) {
+      const T = trial(S, pi), before = worthNow(S, p); if (A_lease(T, pi, id, n)) continue;
+      const gain = worthNow(T, T.players[pi]) - before + bestUse(T, pi).gain - 2; // 2 = the extra action
+      if (gain > now.gain && (!plan || gain > plan.gain)) plan = { gain, id, n };
+    }
+    if (plan) { A_lease(S, pi, plan.id, plan.n); return true; }
+    if (now.act) { now.act(S); return true; }
+    return false;
+  }
+  function botAction(S, pi) {
+    const bot = botOf(S.players[pi]); if (bot.cap && leverFirst(S, pi, bot)) return null;
+    if (bot.lease && leaseAhead(S, pi)) return null;
+    const p = S.players[pi], st = p.style, m = mult(S), last = S.round === ROUNDS, cs = p.comps.map(id => S.comps[id]);
+    if (p.assets && (m >= 3 || (st === 'stripper' && m >= 2) || (last && S.act >= NP))) return A_sellAssets(S, pi, p.assets);
+    if (st !== 'stripper') {
+      let best = null;
+      for (const x of possibleMerges(S, pi)) {
+        const gain = basic(S, x.pl.major) - sum(x.pl.cs.map(c => basic(S, c))) + STRIP * x.pl.left - x.pl.cost - x.pl.own * m + (st === 'builder' ? 3 : 0);
+        if (gain > 0 && (!best || gain > best.gain)) best = { gain, x };
+      }
+      if (best) { const x = best.x; if (!A_merge(S, pi, x.ids, x.mi, x.side, null, 'strip')) return null; }
+      let fill = null;
+      for (const c of cs) {
+        for (let n = 1; n <= openSlots(c); n++) {
+          const v = needs(c, n), own = Math.min(v, p.assets), cost = BUY * (v - own); if (cost > p.cash) break;
+          const after = c.type === 'minor' ? Object.assign({}, c, { state: 'whole' }) : Object.assign({}, c, { w: c.w + n, l: Math.max(0, c.l - n) });
+          const gain = basic(S, after) - basic(S, c) - cost - own * m;
+          if (gain > 0 && (!fill || gain > fill.gain)) fill = { gain, id: c.id, own, n };
+        }
+      }
+      if (fill) return A_place(S, pi, fill.id, fill.own, fill.n);
+    }
+    if (bot.smart) {
+      const x = bestCut(S, p, cs); if (x) return x.lease ? A_lease(S, pi, x.id, x.n) : A_strip(S, pi, x.id, x.n);
+    } else if (st === 'stripper' || (st === 'balanced' && m <= 1.5)) {
+      const t = cs.filter(hasWhole).sort((a, b) => stripPlan(b, 9).strip - stripPlan(a, 9).strip)[0];
+      if (t && m <= 2) return A_strip(S, pi, t.id, 9);
+      if (t && st === 'stripper' && p.cash >= 1) return A_lease(S, pi, t.id, Math.min(wholeSlots(t), Math.floor(p.cash)));
+    }
+    if (p.debt >= 10 && p.cash >= p.debt - 9 + 3 && st !== 'stripper' && (!bot.cap || p.debt > bot.cap || roundsLeft(S) < 3)) return A_pay(S, pi, p.debt - 9);
+    if (!last && p.cash < 6 && p.debt + 5 <= (st === 'stripper' ? 19 : 9)) return A_loans(S, pi, 1);
+    const sq = cs.filter(c => c.type === 'major' && c.dk < 4).sort((a, b) => income(b) - income(a))[0];
+    if (sq && income(sq) >= 2) return A_squeeze(S, pi, sq.id);
+    return A_pass(S, pi);
+  }
+  function leverSales(S, pi, b) {
+    const p = S.players[pi], m = mult(S), L = LIMIT[S.pos], next = S.deck[0] ? S.deck[0].back : '', list = []; let debt = p.debt;
+    for (const id of p.comps) {
+      const c = S.comps[id], shell = !hasWhole(c), late = roundsLeft(S) < 3;
+      const sell = b.flip ? (shell ? c.has || c.type === 'major' || late : m >= 2.5 || (m >= 2 && next === 'Bear')) : (shell && (c.has || late)) || (m >= 3 && next !== 'Bull') || m === 4;
+      const lastChance = S.round === ROUNDS - 1 && Math.min(debt, L * c.step) > income(c);
+      if (!sell && !lastChance) continue;
+      const aim = Math.min(4, L + (next === 'Bull' ? 1 : 0)); let k = c.dk; while (k < aim && debt >= c.step) { k++; debt -= c.step; }
+      list.push({ id, k, open: Math.max(0, Math.floor(2 * (price(c) * m - Math.max(0, k - L) * c.step)) / 2) });
+    }
+    declareSales(S, pi, list);
+  }
+  function botSales(S, pi) {
+    const bot = botOf(S.players[pi]); if (bot.cap && S.round < ROUNDS) return leverSales(S, pi, bot);
+    const p = S.players[pi], st = p.style, m = mult(S), L = LIMIT[S.pos], next = S.deck[0] ? S.deck[0].back : '';
+    if (S.round === ROUNDS) return declareSales(S, pi, []); // liquidation handles it
+    const list = []; let debt = p.debt, purse = p.cash;
+    for (const id of p.comps) {
+      const c = S.comps[id], shell = !hasWhole(c);
+      let sell = shell && (st !== 'builder' || income(c) === 0);
+      if (!shell) sell = m >= 3 && (next !== 'Bull' || m === 4) && (st !== 'builder' || c.type === 'major' || roundsLeft(S) < 4);
+      if (st !== 'stripper' && c.type === 'minor' && c.state === 'empty' && (fillGain(S, c, true) > 0 || roundsLeft(S) > 4)) sell = false; // worth filling next round, or keeping for a merge
+      if (!sell) continue;
+      const aim = Math.min(4, L + (st === 'stripper' ? 1 : 0) + (next === 'Bull' ? 1 : 0));
+      let k = c.dk; while (k < aim && debt >= c.step) { k++; debt -= c.step; }
+      const open = Math.max(-purse, Math.floor(2 * (price(c) * m * 0.9 - Math.max(0, k - L) * c.step)) / 2);
+      purse += Math.min(0, open); list.push({ id, k, open });
+    }
+    declareSales(S, pi, list);
+  }
+  function botNominate(S) {
+    const pi = S.noms[0], p = S.players[pi], st = p.style, cs = p.comps.map(id => S.comps[id]);
+    const opts = S.row.map(id => ({ id, w: worth(S, pi, S.comps[id]) })).sort((a, b) => b.w - a.w);
+    const pref = (st === 'builder' && opts.find(o => cs.some(c => c.ind === S.comps[o.id].ind))) || (st === 'stripper' && opts.find(o => S.comps[o.id].has)) || opts[0];
+    const start = pref && pref.w >= 2 ? Math.floor(Math.min(pref.w * 0.5, bidLimit(S, p))) : 0;
+    if (start < 1 || startFloat(S, pi, pref.id, start)) skipNomination(S, pi);
+  }
+  function botBid(S, pi) {
+    const c = S.comps[S.auc.id], cap = Math.min(worth(S, pi, c), S.auc.kind === 'float' ? bidLimit(S, S.players[pi]) : S.players[pi].cash), min = aucMin(S);
+    if (min <= cap || (min <= 0 && min <= worth(S, pi, c))) return aucBid(S, pi, S.auc.hb == null ? min : Math.max(min, Math.min(S.auc.high + 1, cap)));
+    aucPass(S, pi); return null;
+  }
+
+  return { BOTS, DEFAULT_BOTS, botOf, VERSION, MULT, LOAN, LIMIT, ROUNDS, TURNS, NP, IND, STRIP, BUY, FEE, DEBT_MAX, maxLoans, overBy, canRaise, firePay, botFire, newGame, curPlayer, mult, income, price, debtOn, stateText, hasWhole, hasLeased, wholeSlots, openSlots, needs, stripPlan, leaseSize, bankMatch, bracket, cardText,
+    A_loans, A_pay, A_strip, A_lease, A_place, A_sellAssets, A_squeeze, A_pass, A_merge, mergePlan, possibleMerges,
+    afterAction, startFloat, aucNext, aucMin, aucBid, aucPass, aucDone, aucResolve, setupPlayer, declareSales, bankRound, liquidation,
+    botAction, botSales, botBid, botNominate, botRaise, buyPower, payForCompany, skipNomination };
+})();
+if (typeof module !== 'undefined') module.exports = PE;
+
+const PE0 = PE;
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, ui = null, timer = null, sideView = 'M';
+let ME = 0, seen = null, was0 = null, realSeen = null, endKey = null;
+
+function save() { if (TUT || NET.started) return; try { localStorage.setItem('pe-save', JSON.stringify({ S, seen, was0 })); } catch {} }
+function loadSolo() { S = null; try { const d = JSON.parse(localStorage.getItem('pe-save')); if (d?.S?.v === PE.VERSION && d.S.players[0].name === 'You') { S = d.S; seen = d.seen; was0 = d.was0; } } catch {} if (!S) { fresh(); S.started = false; } }
+// ---------- online play: the host's browser runs the game, guests send moves and get the state back ----------
+const NET = { role: null, started: false, code: '', peer: null, conn: null, seats: [], lobby: null, pending: false, lost: false, msg: '', tok: '', last: 0 };
+const PEER_OPTS = window.PE_PEER_OPTS || {}, PREFIX = 'privateequity-', WIRE = PE0.VERSION + '.1';
+const clean = n => { n = String(n ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return !n || /^you\b/i.test(n) ? 'Player' : n; };
+// which moves are allowed in each phase
+const MOVES = { nominate: ['startFloat', 'skipNomination'], raise: ['payForCompany', 'A_loans', 'A_strip'], auction: ['aucBid', 'aucPass'], saleSetup: ['declareSales'], fire: ['firePay', 'A_sellAssets', 'A_strip'],
+  action: ['A_loans', 'A_pay', 'A_strip', 'A_lease', 'A_place', 'A_sellAssets', 'A_squeeze', 'A_pass', 'A_merge'] };
+const NOSEAT = ['payForCompany', 'firePay'];
+const PE = Object.create(PE0);
+const guesting = () => NET.role === 'guest' && NET.started; // until the host starts, the solo game on this page still works
+function endRecap() { const d = $('recap'); d.onclose = null; if (d.open) d.close(); }
+// a guest's move is tried on a copy first, so mistakes show right away, then sent to the host
+for (const fn of new Set(Object.values(MOVES).flat())) PE[fn] = (st, ...args) => {
+  if (!guesting()) return PE0[fn](st, ...args);
+  if (NET.pending) return null;
+  let e; try { e = PE0[fn](structuredClone(st), ...args); } catch {}
+  if (typeof e === 'string') return e;
+  if (!NET.conn || !NET.conn.open) return 'You’re not connected to the host right now.';
+  NET.pending = true; NET.conn.send({ t: 'move', fn, args: NOSEAT.includes(fn) ? [] : args.slice(1) }); return null;
+};
+PE.afterAction = st => { if (!guesting()) PE0.afterAction(st); };
+// who has to act now; null while the game settles something by itself
+function actor() {
+  if (!S || S.over) return null;
+  return S.phase === 'action' ? PE.curPlayer(S) : S.phase === 'nominate' ? S.noms[0] : S.phase === 'raise' ? S.auc.hb : S.phase === 'auction' ? PE.aucNext(S) : S.phase === 'saleSetup' ? PE.setupPlayer(S) : S.phase === 'fire' ? S.fireQ[0] : null;
+}
+const human = i => i != null && S.players[i].style === 'human';
+
+function netMsg(t) { NET.msg = t; const e = $('netmsg'); if (e) e.textContent = t; }
+function newPeer(id) { if (typeof Peer === 'undefined') { netMsg('The connection library didn’t load, so online play isn’t available.'); return null; } return id ? new Peer(id, PEER_OPTS) : new Peer(PEER_OPTS); }
+const send = (c, d) => { try { if (c && c.open) c.send(d); } catch {} };
+const joined = () => NET.seats.filter(x => x.conn);
+
+// ---------- host ----------
+function cast(only) {
+  if (NET.role !== 'host' || !NET.started) return;
+  const { log, ...rest } = S, s = { ...rest, compDeck: [], deck: S.deck.map((c, i) => i ? {} : { back: c.back }) }; // guests don't get the hidden cards
+  NET.seats.forEach((x, i) => {
+    if (!x.conn || (only != null && only !== i)) return;
+    const from = x.sent || 0; send(x.conn, { t: 'state', json: JSON.stringify({ s, log: S.log.filter(l => l.n > from), reset: !from, seat: i, code: NET.code }) }); x.sent = S.seq;
+  });
+}
+function lobbyCast() { joined().forEach(x => send(x.conn, { t: 'lobby', seats: NET.seats.map(y => ({ name: y.name || null, bot: y.kind === 'bot' })) })); }
+function uniqueName(n, skip) { const used = NET.seats.filter((_, k) => k !== skip).map(x => (x.name || '').toLowerCase()); let m = n, k = 2; while (used.includes(m.toLowerCase())) m = n.slice(0, 14) + ' ' + k++; return m; }
+function hostGame(name) {
+  NET.role = 'host'; NET.started = false; NET.msg = '';
+  NET.seats = [{ kind: 'host', name }, { kind: 'open' }, { kind: 'open' }, { kind: 'open' }].map((x, i) => ({ ...x, bot: i ? bots[i - 1] : null }));
+  const go = () => {
+    const code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+    const peer = newPeer(PREFIX + code); if (!peer) { NET.role = null; return; }
+    NET.peer = peer; NET.code = '';
+    peer.on('open', () => { if (NET.peer === peer) { NET.code = code; netMsg(''); renderLobby(); } });
+    peer.on('error', e => { if (NET.peer !== peer) return; if (e.type === 'unavailable-id') { peer.destroy(); go(); } else netMsg('Connection problem (' + e.type + '). Check your internet connection and try again.'); });
+    peer.on('disconnected', () => setTimeout(() => { try { if (NET.peer === peer && !peer.destroyed) peer.reconnect(); } catch {} }, 2000));
+    peer.on('connection', conn => { conn.heard = Date.now(); conn.on('data', d => { conn.heard = Date.now(); try { hostData(conn, d); } catch (e) { console.error(e); } }); conn.on('close', () => hostLost(conn)); conn.on('error', () => hostLost(conn)); });
+  };
+  go(); renderLobby();
+}
+function hostData(conn, d) {
+  if (NET.role !== 'host' || !d || typeof d !== 'object') return;
+  if (d.t === 'hello') {
+    if (d.v !== WIRE) return send(conn, { t: 'no', why: 'You and the host have different versions of the game. Reload the page and try again.' });
+    const tok = String(d.tok || '').slice(0, 40), back = tok ? NET.seats.findIndex(x => x.tok === tok) : -1;
+    const i = back > 0 ? back : NET.started ? -1 : NET.seats.findIndex(x => x.kind === 'open' && !x.conn);
+    if (i < 0) return send(conn, { t: 'no', why: NET.started ? 'That game has already started.' : 'That game has no open seats.' });
+    const x = NET.seats[i]; if (x.conn && x.conn !== conn) { const old = x.conn; old.seat = null; try { old.close(); } catch {} }
+    x.conn = conn; conn.seat = i; x.sent = 0; if (back < 1) { x.tok = tok; x.name = uniqueName(clean(d.name), i); }
+    if (NET.started) {
+      const p = S.players[i]; if (p.style !== 'human' && !S.over) { const acting = actor() === i; p.style = 'human'; delete p.bot; note2(p.name + ' is back.'); if (acting) step(); }
+      cast(i);
+    } else lobbyCast();
+    renderLobby(); return;
+  }
+  if (d.t === 'ping') return send(conn, { t: 'pong' });
+  const seat = conn.seat; if (d.t !== 'move' || seat == null || !NET.started) return;
+  const ok = !S.over && actor() === seat && MOVES[S.phase]?.includes(d.fn), args = ok && cleanArgs(d.fn, d.args);
+  if (!args) return cast(seat);
+  const act = S.phase === 'action', e = PE0[d.fn](S, ...(NOSEAT.includes(d.fn) ? [] : [seat, ...args]));
+  if (typeof e === 'string') { send(conn, { t: 'err', e }); return cast(seat); }
+  if (act) PE0.afterAction(S);
+  step();
+}
+// keep only the shapes the rules engine expects
+function cleanArgs(fn, a) {
+  if (!Array.isArray(a)) return null; const str = x => String(x ?? '').slice(0, 20), ids = x => Array.isArray(x) ? [...new Set(x.map(str))].slice(0, 12) : [];
+  if (fn === 'declareSales') { const seen = new Set(); return [(Array.isArray(a[0]) ? a[0] : []).filter(x => x && !seen.has(str(x.id)) && seen.add(str(x.id))).slice(0, 20).map(x => ({ id: str(x.id), k: +x.k || 0, open: +x.open || 0 }))]; }
+  if (fn === 'A_merge') return [ids(a[0]), a[1] | 0, a[2] === 'C' ? 'C' : 'M', a[3] ? str(a[3]) : null, a[4] === 'lease' ? 'lease' : 'strip'];
+  if (fn === 'A_pay') { const sl = {}; if (a[1] && typeof a[1] === 'object') for (const k of Object.keys(a[1]).slice(0, 20)) sl[str(k)] = +a[1][k] || 0; return [+a[0] || 0, sl]; }
+  return a.slice(0, 3).map(str);
+}
+const note2 = t => S.log.unshift({ n: ++S.seq, r: S.round, t });
+function hostLost(conn) {
+  const i = conn.seat; if (i == null || NET.role !== 'host') return;
+  const x = NET.seats[i]; conn.seat = null; if (x.conn !== conn) return; x.conn = null;
+  if (!NET.started) { x.name = null; x.tok = null; lobbyCast(); renderLobby(); return; }
+  const p = S.players[i]; renderLobby(); if (S.over) return;
+  const acting = actor() === i; p.style = PE.BOTS[x.bot].style; p.bot = x.bot; note2(p.name + ' disconnected, so a bot is playing for them.');
+  if (acting) step();
+}
+function startOnline() {
+  if (NET.role !== 'host' || !NET.code) return;
+  NET.seats.forEach((x, i) => { if (i && !x.conn) { x.kind = 'bot'; x.name = null; x.tok = null; } x.sent = 0; });
+  NET.started = true; ME = 0; ui = null; err(''); PAUSE = false; closeMenu();
+  S = PE0.newGame(null, NET.seats.map(x => x.name ? { name: x.name } : { bot: x.bot }));
+  endRecap(); markSeen(); lobby(false); renderLobby(); lobbyCast(); step();
+}
+
+// ---------- guest ----------
+function joinGame(name, code) {
+  NET.role = 'guest'; NET.code = code; NET.name = name; NET.started = false; NET.lobby = null; NET.tok = NET.tok || Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16)).join('');
+  connect();
+}
+function connect() {
+  NET.lost = false; NET.pending = false; NET.msg = ''; try { NET.peer?.destroy(); } catch {}
+  const peer = newPeer(); if (!peer) { NET.role = null; return; } NET.peer = peer; renderLobby();
+  const fail = t => { if (NET.peer !== peer || NET.role !== 'guest') return; if (NET.started) lostHost(); else { leave(true); netMsg(t); } };
+  const slow = setTimeout(() => { if (!NET.conn?.open) fail('Couldn’t reach the host. Check the code and try again. Some school and office networks block this kind of connection.'); }, 20000);
+  peer.on('error', e => { clearTimeout(slow); fail(e.type === 'peer-unavailable' ? 'No game found with that code. Check it with the host.' : 'Connection problem (' + e.type + '). Try again in a moment.'); });
+  peer.on('open', () => {
+    const conn = NET.conn = peer.connect(PREFIX + NET.code, { reliable: true });
+    conn.on('open', () => { clearTimeout(slow); NET.last = Date.now(); send(conn, { t: 'hello', name: NET.name, tok: NET.tok, v: WIRE }); });
+    conn.on('data', d => { if (NET.conn !== conn) return; NET.last = Date.now(); guestData(d); });
+    conn.on('close', () => { if (NET.conn === conn) fail('The host closed the game.'); });
+  });
+}
+function guestData(d) {
+  if (NET.role !== 'guest' || !d || typeof d !== 'object') return;
+  if (d.t === 'no') { NET.started = false; leave(true); netMsg(String(d.why)); return; }
+  if (d.t === 'lobby') { NET.lobby = d.seats; renderLobby(); return; }
+  if (d.t === 'err') { err(String(d.e)); return; }
+  if (d.t !== 'state' || typeof d.json !== 'string' || /[<>]/.test(d.json)) return;
+  const m = JSON.parse(d.json), old = S, first = !NET.started || (m.reset && m.s.seq < (old?.seq ?? 0));
+  S = m.s; S.log = m.reset ? m.log : m.log.concat(old.log); ME = m.seat; NET.pending = false;
+  if (first) { NET.started = true; PAUSE = false; closeMenu(); endRecap(); err(''); ui = null; if (S.round === 1 && S.log.filter(l => !l.x).length < 4) seen = null; else markSeen(); lobby(false); renderLobby(); }
+  step();
+}
+function lostHost() { if (NET.lost) return; NET.lost = true; NET.pending = false; endRecap(); renderAct(); lobby(true); }
+function leave(quiet) {
+  const p = NET.peer, was = NET.started; Object.assign(NET, { role: null, started: false, code: '', peer: null, conn: null, seats: [], lobby: null, pending: false, lost: false, msg: '' });
+  try { p?.destroy(); } catch {} clearTimeout(timer); endRecap(); PAUSE = true;
+  if (was || !S) { ME = 0; ui = null; err(''); loadSolo(); }
+  step(); if (!quiet) { lobby(false); showMenu(); } renderLobby();
+}
+setInterval(() => {
+  if (NET.role === 'guest' && NET.conn?.open && !NET.lost) { send(NET.conn, { t: 'ping' }); if (Date.now() - NET.last > 40000) { NET.started ? lostHost() : (leave(true), netMsg('The host stopped responding.')); } }
+  if (NET.role === 'host') joined().forEach(x => { if (Date.now() - x.conn.heard > 40000) { const c = x.conn; hostLost(c); try { c.close(); } catch {} } });
+}, 5000);
+addEventListener('beforeunload', e => { if (NET.role === 'host' && NET.started && !S.over && joined().length) e.preventDefault(); });
+
+// ---------- lobby panel ----------
+function lobby(open) { const b = $('online'); b.hidden = !open; $('playonline').setAttribute('aria-expanded', open); if (open) { setup(false); renderLobby(); } }
+function renderLobby() {
+  $('playonline').textContent = 'Online: ' + (NET.code || '…'); $('playonline').hidden = !NET.role;
+  $('menubtn').hidden = !!NET.role;
+  const b = $('online'); if (b.hidden) return;
+  const msg = '<p id="netmsg" role="status">' + esc(NET.msg) + '</p>';
+  let h = '';
+  if (!NET.role) {
+    let nm = ''; try { nm = localStorage.getItem('pe-name') || ''; } catch {}
+    h = '<h2>Play online</h2><p class="mute">Up to four people can play, each on their own device. One person hosts and shares the code. Bots fill any empty seats.</p><div class="seats"><div><label for="myname">Your name</label><input id="myname" maxlength="16" autocomplete="off" value="' + esc(nm) + '"><button class="go" id="host">Host a game</button></div>' +
+      '<div><label for="code">Code from the host</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="go" id="join">Join game</button></div></div>' + msg + '<button id="closeonline">Back to menu</button>';
+  } else if (NET.role === 'host') {
+    const opts = sel => ['Strong', 'Medium', 'Weak'].map(set => '<optgroup label="' + set + ' bot">' + Object.entries(PE.BOTS).filter(([, x]) => x.set === set).map(([k, x]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</optgroup>').join('');
+    h = '<h2>' + (NET.code ? 'Your code: <span class="code">' + NET.code + '</span>' : 'Getting a code…') + '</h2><p class="mute">Other players open this same page, choose Play online and enter the code. ' + (NET.started ? 'If someone drops out, they can rejoin with the Rejoin button. ' : '') + 'Keep this page open, because the game runs here.</p><div class="seats">' +
+      NET.seats.map((x, i) => '<div><label' + (i && !x.conn ? ' for="ns' + i + '"' : '') + '>Seat ' + (i + 1) + '</label>' + (!i ? '<span>' + esc(x.name) + ' (you)</span>' : x.conn ? '<span>' + esc(x.name) + ' has joined</span>' : NET.started ? '<span>' + (x.name ? esc(x.name) + ' (disconnected, played by a bot)' : 'Bot: ' + esc(PE.BOTS[x.bot].label)) + '</span>' :
+        '<select id="ns' + i + '"><option value=""' + (x.kind === 'open' ? ' selected' : '') + '>Open for a player</option>' + opts(x.kind === 'bot' ? x.bot : '') + '</select>') + '</div>').join('') + '</div>' +
+      (NET.started ? '' : '<p class="mute">Open seats that nobody has joined become bots when you start.</p>') + msg +
+      (NET.started && !S.over ? '' : '<button class="go" id="startonline"' + (NET.code ? '' : ' disabled') + '>' + (NET.started ? 'Play again' : 'Start game') + '</button> ') + (NET.started ? '<button id="closeonline">Close</button> ' : '') + '<button class="warn" id="leave">' + (NET.started ? 'End online game' : 'Cancel') + '</button>';
+  } else {
+    h = '<h2>' + (NET.lost ? 'Lost the connection to the host' : NET.started ? 'Playing online' : NET.lobby ? 'You’re in game ' + esc(NET.code) : 'Connecting to ' + esc(NET.code) + '…') + '</h2><p class="mute">' + (NET.lost ? 'If the host still has the game open, you can get your seat back. A bot plays for you until then.' : NET.started ? 'The host can start another game when this one ends.' : NET.lobby ? 'Waiting for the host to start.' : 'This can take a few seconds.') + '</p>' +
+      (NET.lobby && !NET.started ? '<div class="seats">' + NET.lobby.map((x, i) => '<div><label>Seat ' + (i + 1) + '</label><span>' + (x.name ? esc(x.name) : x.bot ? 'Bot' : 'Open') + '</span></div>').join('') + '</div>' : '') + msg +
+      (NET.lost ? '<button class="go" id="rejoin">Rejoin</button> ' : NET.started ? '<button id="closeonline">Close</button> ' : '') + '<button class="warn" id="leave">Leave</button>';
+  }
+  b.innerHTML = '<div class="wrap">' + h + '</div>';
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  const name = () => { const raw = $('myname').value.trim(); if (!raw) { netMsg('Enter your name first.'); $('myname').focus(); return null; } const n = clean(raw); try { localStorage.setItem('pe-name', n); } catch {} return n; };
+  on('host', () => { const n = name(); if (n) hostGame(n); });
+  on('join', () => { const n = name(); if (!n) return; const c = $('code').value.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) return netMsg('Enter the 5-letter code from the host.'); joinGame(n, c); });
+  if ($('code')) $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
+  on('closeonline', () => { lobby(false); if (!NET.role) showMenu(); }); on('leave', () => leave()); on('startonline', startOnline); on('rejoin', connect);
+  NET.seats.forEach((x, i) => { if ($('ns' + i)) $('ns' + i).onchange = e => { x.kind = e.target.value ? 'bot' : 'open'; if (e.target.value) x.bot = e.target.value; lobbyCast(); }; });
+}
+
+let bots = PE.DEFAULT_BOTS.slice();
+try { const b = JSON.parse(localStorage.getItem('pe-bots-3')); if (Array.isArray(b) && b.length === 3 && b.every(k => PE.BOTS[k])) bots = b; } catch {}
+function fresh() { S = PE.newGame(bots); S.date = longDate(); S.started = true; ui = null; markSeen(); }
+// new game panel: pick each opponent from the original or new set
+function setup(open) {
+  const box = $('setup'); box.hidden = !open; if (!open) return; lobby(false);
+  const opts = sel => ['Strong', 'Medium', 'Weak'].map(set => '<optgroup label="' + set + '">' + Object.entries(PE.BOTS).filter(([, b]) => b.set === set).map(([k, b]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') + '</optgroup>').join('');
+  box.innerHTML = '<div class="wrap"><h2>New game</h2><p class="mute">Choose your three opponents. You can pick the same one more than once.</p><div class="seats">' +
+    bots.map((k, i) => '<div><label for="seat' + i + '">Opponent ' + (i + 1) + '</label><select id="seat' + i + '">' + opts(k) + '</select><span class="mute" id="about' + i + '"></span></div>').join('') +
+    '</div><button class="go" id="startgame">Start game</button> <button id="closesetup">Cancel</button></div>';
+  const picked = () => [0, 1, 2].map(i => $('seat' + i).value);
+  const about = () => picked().forEach((k, i) => { const t = PE.BOTS[k].about; $('about' + i).textContent = t[0].toUpperCase() + t.slice(1) + '.'; });
+  about(); for (let i = 0; i < 3; i++) $('seat' + i).onchange = about;
+  $('startgame').onclick = () => { PAUSE = false; bots = picked(); try { localStorage.setItem('pe-bots-3', JSON.stringify(bots)); } catch {} setup(false); fresh(); err(''); step(); };
+  $('closesetup').onclick = () => { setup(false); if (PAUSE) showMenu(); else $('menubtn').focus(); };
+  $('seat0').focus();
+}
+const me = () => S.players[ME];
+const C = id => S.comps[id];
+const ind = c => PE.IND[c.ind];
+const money = x => (Math.round(x * 2) / 2).toString();
+
+// ---------- card drawings ----------
+const BLUE = '#1d5fbf', RED = '#c1121f', GREEN = '#2f6b2f', INK = '#1a1a19';
+const ICON = { // each drawn in a 40 x 44 box
+  H: '<g fill="none" stroke="#0b4f8a" stroke-width="3" stroke-linecap="round"><path d="M20 4V42"/><path d="M20 10C7 12 7 20 20 21C33 22 33 30 20 31C11 32 11 36 17 38"/></g><circle cx="20" cy="4" r="3" fill="#0b4f8a"/>',
+  R: '<path d="M6 14H34L31 42H9Z" fill="#e0115f"/><path d="M13 16V10a7 7 0 0 1 14 0V16" fill="none" stroke="#1a1a19" stroke-width="3" stroke-linecap="round"/>',
+  E: '<rect x="10" y="13" width="20" height="20" rx="3" fill="#6a3fb5"/><path d="M15 13V7M25 13V7M15 39V33M25 39V33M10 18H4M10 28H4M36 18H30M36 28H30" stroke="#6a3fb5" stroke-width="3" stroke-linecap="round"/><rect x="16" y="19" width="8" height="8" fill="#fff"/>',
+  D: '<g stroke="#c45a00" stroke-width="3" stroke-linecap="round" fill="none"><path d="M8 5V14a5 5 0 0 0 10 0V5M13 5V41"/><path d="M28 41V5C35 9 35 21 28 25"/></g>',
+  any: '<path d="M20 12L33 27L20 42L7 27Z" fill="none" stroke="#6b6a68" stroke-width="3" stroke-linejoin="round"/>'
+};
+const icon = (k, x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${ICON[k]}</g>`;
+const burst = (x, y) => `<polygon transform="translate(${x} ${y})" points="13,1 16,9 25,8 18,14 23,23 14,18 9,25 9,16 1,13 9,10" fill="${RED}"/>`;
+const txt = (s, x, y, size, fill, anchor = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
+const pill = (x, y, w, h, fill) => `<rect x="${x - w / 2}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill}"/>`;
+// one asset spot: printed circle, or the token covering it
+function spot(x, y, r, v, state, bold) {
+  if (state === 'whole') return `<circle cx="${x}" cy="${y}" r="${r}" fill="#2f7d3a"/>` + txt(v, x, y + r * .44, r * 1.28, '#c9f0c4');
+  if (state === 'leased') return `<circle cx="${x}" cy="${y}" r="${r}" fill="#4a4d52"/>` + txt('−' + v, x, y + r * .42, r * 1.2, '#d3d6db');
+  return `<circle cx="${x}" cy="${y}" r="${r - 1.5}" fill="#fff" stroke="${bold ? INK : '#b08a00'}" stroke-width="3"${bold ? '' : ' stroke-dasharray="9 6"'}/>` + txt(v, x, y + r * .44, r * 1.28, bold ? INK : '#f2d36b');
+}
+const debtRow = (c, x0, gap, y, r, size) => [1, 2, 3, 4].map(k => { const x = x0 + (k - 1) * gap, on = c.dk === k;
+  return `<circle cx="${x}" cy="${y}" r="${r - 1.5}" fill="${on ? RED : '#fff'}" stroke="${RED}" stroke-width="3"/>` + txt(on ? '−' + k * c.step : k * c.step, x, y + size * .35, on && k * c.step > 9 ? size * .85 : size, on ? '#ffd9dc' : RED); }).join('');
+const svg = (w, h, label, body) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}" font-family="'Hanken Grotesk',Arial,sans-serif" font-weight="800"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="17" fill="#fff" stroke="${INK}" stroke-width="2"/>${body}</svg>`;
+
+function minorCard(c) {
+  const words = c.name.split(' '), lines = ['']; for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (t.length > 19 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+  const on = c.state === 'whole' ? 2 : c.state === 'leased' ? 1 : 0, low = c.prices.slice().reverse(); // printed stripped, leased, whole
+  let b = ''; for (let i = 0; i < c.share; i++) b += icon(c.ind, 22 + i * 42, 22);
+  for (let i = 0; i < c.brand; i++) b += burst(336 - 29 * (i + 1) + 3, 24);
+  b += lines.map((l, i) => txt(l, 24, 104 + i * 32, 30, INK, 'start')).join('');
+  b += spot(90, (lines.length > 1 ? 222 : 206), 64, c.av, c.state === 'empty' ? '' : c.state, c.has);
+  b += txt('$' + c.inc, 206, (lines.length > 1 ? 240 : 224), 52, GREEN);
+  b += pill([62, 180, 298][on], 338, 92, 58, '#dbe8fb') + low.map((p, i) => txt('$' + p, [62, 180, 298][i], 383, 46, BLUE)).join('');
+  b += `<path d="M24 408H336" stroke="${INK}" stroke-width="2"/>` + debtRow(c, 57, 82, 453, 33, 36);
+  return svg(360, 504, `${c.name}, ${ind(c)}, market share ${c.share}, brand ${c.brand}, ${PE.stateText(c)}, printed income ${c.inc}, sale prices stripped ${low[0]}, leased ${low[1]}, whole ${low[2]}, debt on it ${PE.debtOn(c)}`, b);
+}
+// c is a company in play or a blank card from the supply ({blank:true})
+function majorCard(c) {
+  const n = c.slots.length, xs = n === 4 ? [98, 293, 487, 682] : [153, 390, 627], filled = c.w + c.l;
+  let b = ''; for (let i = 0; i < c.need; i++) b += icon(c.side === 'C' && i ? 'any' : c.ind, 34 + i * 40, 24, .92);
+  b += txt(c.blank ? ind(c) + ' ' + (c.side === 'M' ? 'merger' : 'conglomerate') : c.name, 34 + c.need * 40 + 12, 56, c.name && c.name.length > 27 ? 26 : c.name && c.name.length > 22 ? 30 : 34, INK, 'start');
+  // the namesake's brand power, added to every sale to the bank (written on in the physical game)
+  if (c.blank) b += `<rect x="636" y="22" width="110" height="46" rx="10" fill="#fff" stroke="${RED}" stroke-width="3" stroke-dasharray="9 6"/>` + burst(648, 32);
+  else for (let i = 0; i < c.brand; i++) b += burst(746 - 29 * (i + 1) + 3, 32);
+  const baseP = c.base ?? (c.size === 'Small' ? 3 : 4);
+  c.slots.forEach((s, i) => {
+    b += spot(xs[i], 148, 62, s[0], i < c.w ? 'whole' : i < filled ? 'leased' : '');
+    if (i === filled - 1) b += pill(xs[i], 217, 104, 52, '#ddf0da');
+    if (i === c.w - 1) b += pill(xs[i], 273, 116, 58, '#dbe8fb');
+    b += txt('$' + s[1], xs[i], 259, 44, GREEN) + txt('$' + s[2], xs[i], 319, 48, BLUE);
+  });
+  b += `<path d="M34 346H746" stroke="${INK}" stroke-width="2"/><rect x="35.5" y="372" width="187" height="72" rx="10" fill="${!c.blank && !c.w ? '#dbe8fb' : '#fff'}" stroke="${BLUE}" stroke-width="3"/>` + txt('$' + baseP, 52, 425, 48, BLUE, 'start');
+  b += debtRow(c, 440, 90, 408, 36, 38);
+  return svg(780, 480, `${c.blank ? ind(c) + ' ' + c.size + ' major' : c.name}, ${c.side === 'M' ? 'merger' : 'conglomerate'}, needs market share ${c.need}, ` + c.slots.map((s, i) => `slot ${i + 1}: asset ${s[0]}, income ${s[1]}, value ${s[2]}`).join('; ') + `; base price ${baseP}` + (c.blank ? '' : `, brand ${c.brand}; ${PE.stateText(c)}, debt on it ${PE.debtOn(c)}`), b);
+}
+const draw = c => c.type === 'major' ? majorCard(c) : minorCard(c);
+const back = c => `<svg viewBox="0 0 360 504" role="img" aria-label="Face-down ${ind(c)} company"><rect x="3" y="3" width="354" height="498" rx="22" fill="#e9e9e5" stroke="${INK}" stroke-width="6"/>${icon(c.ind, 90, 153, 4.5)}</svg>`;
+const blank = (k, side) => ({ type: 'major', blank: true, ind: k.ind, size: k.size, side, need: k[side], step: k[side], slots: k.slots, w: 0, l: 0, dk: 0 });
+const caption = c => 'Earns ' + PE.income(c) + ' · bank pays ' + money(PE.price(c) * PE.mult(S));
+const coCard = (c, cap) => `<div class="co${c.type === 'major' ? ' major' : ''}">${draw(c)}${cap === '' ? '' : '<div class="cap mute">' + esc(cap ?? caption(c)) + '</div>'}</div>`;
+
+// ---------- recap popup ----------
+let recap = 'mine';
+try { const r = localStorage.getItem('pe-recap'); if (['each', 'mine', 'off'].includes(r)) recap = r; } catch {}
+const NAME = () => '(' + S.players.map(p => p.name).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?=[ :])';
+const snap = () => S.players.map(p => ({ cash: p.cash, debt: p.debt, assets: p.assets }));
+function markSeen() { seen = S.seq; was0 = snap(); }
+// new log lines worth telling the player about, oldest first; bids and openings are left out because the result says it all
+function news() {
+  const out = [];
+  for (const l of S.log) {
+    if (l.n <= (seen ?? S.seq)) break;
+    if (l.x || /^\s/.test(l.t) || / nominated |nominate a company|^Auction:|^No player bought|put up|time to sell|^— Round|^Setup|^Game over|no more auctions/.test(l.t)) continue;
+    const who = (l.t.match(new RegExp('^' + NAME())) || [''])[0];
+    const kind = /^(Final m|M)arket card/.test(l.t) ? 'market' : /: (income|interest) /.test(l.t) ? 'income' : /^The bank bought| bought .* from /.test(l.t) ? 'sale' : / won .* for /.test(l.t) ? 'auction' : 'turn';
+    if (kind === 'turn' && who === me().name) continue; // you know what you did
+    out.unshift({ ...l, who, kind });
+  }
+  return out;
+}
+// the company a line is about, for its picture
+function subject(l) {
+  if (!['turn', 'auction'].includes(l.kind) && !/ bought .* from /.test(l.t) || /^The bank/.test(l.t)) return null;
+  const inPlay = S.players.flatMap(p => p.comps).map(C).filter(c => l.t.includes(c.name));
+  return inPlay.sort((a, b) => l.t.indexOf(a.name) - l.t.indexOf(b.name) || (b.type === 'major') - (a.type === 'major')).find(c => !/ merged /.test(l.t) || c.type === 'major') || null;
+}
+const delta = (label, a, b) => a === b ? '' : '<span class="chip2">' + label + ' ' + money(a) + ' → <b>' + money(b) + '</b></span>';
+function showRecap(items, then) {
+  const d = $('recap'), was = was0 || snap(), now = snap();
+  const line = l => { const c = subject(l); return '<li>' + (c ? '<div class="thumb' + (c.type === 'major' ? ' wide' : '') + '">' + draw(c) + '</div>' : '') + '<span>' + esc(l.t) + '</span></li>'; };
+  const part = (title, kind) => { const x = items.filter(l => l.kind === kind); return x.length ? '<h3>' + title + '</h3><ul>' + x.map(line).join('') + '</ul>' : ''; };
+  const only = items.length === 1 && ['turn', 'auction'].includes(items[0].kind) ? items[0].who : '', bids = items.every(l => l.kind === 'auction');
+  const title = S.over ? 'The final round' : items.some(l => l.kind === 'income') ? 'End of round ' + items.find(l => l.kind === 'income').r : only ? (only === me().name ? 'You won' : only) : bids ? 'Auction results' : 'Since your last turn';
+  const changes = S.players.map((p, i) => [p.name, delta('cash', was[i].cash, now[i].cash) + delta('debt', was[i].debt, now[i].debt) + delta('assets', was[i].assets, now[i].assets)]).filter(x => x[1]);
+  d.innerHTML = '<h2 id="rtitle">' + esc(title) + '</h2><div class="body">' + part('Auctions', 'auction') + part('Turns', 'turn') + part('Company sales', 'sale') + part('Market', 'market') + part('Income and interest', 'income') +
+    (changes.length ? '<h3>What changed</h3><div class="changes">' + changes.map(([n, t]) => '<div><b>' + esc(n) + '</b> ' + t + '</div>').join('') + '</div>' : '') + '</div><div class="foot"><button class="go" id="rclose">' + (S.over ? 'See the final scores' : 'Continue') + '</button></div>';
+  markSeen(); save();
+  d.onclose = () => { d.onclose = null; then?.(); };
+  $('rclose').onclick = () => d.close();
+  d.showModal(); d.querySelector('.body').scrollTop = 0; $('rclose').focus({ preventScroll: true });
+}
+
+// ---------- full log as text ----------
+function logText() {
+  const full = S.log.length && S.log[S.log.length - 1].n === 1;
+  return ['Private Equity prototype, full game log' + (full ? '' : ' (the start of this game was not recorded)'), 'Date: ' + (S.date || longDate()), 'Players: ' + S.players.map(p => p.name + ' (' + (PE.botOf(p).label || 'person') + ')').join(', '), '', ...S.log.slice().reverse().map(l => 'R' + l.r + ' ' + l.t)].join('\n');
+}
+async function copyLog() {
+  const t = logText(), box = $('logtext');
+  let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch {}
+  if (!ok) { box.hidden = false; box.value = t; box.focus(); box.select(); try { ok = document.execCommand('copy'); } catch {} }
+  if (ok) box.hidden = true;
+  $('logmsg').textContent = ok ? 'Copied.' : 'Couldn’t copy automatically. The full log is selected below, so you can copy it yourself.';
+}
+
+function render() {
+  const p = me();
+  const cp = S.phase === 'action' ? S.players[PE.curPlayer(S)].name : '';
+  $('status').textContent = S.over ? 'Game over' : 'Round ' + S.round + ' of ' + PE.ROUNDS + (S.phase === 'action' ? ' · turn ' + (Math.floor(S.act / PE.NP) + 1) + ' of ' + PE.TURNS + ' · ' + cp : S.phase === 'nominate' || S.phase === 'raise' || (S.phase === 'auction' && S.auc.kind === 'float') ? ' · auctions' : S.phase === 'fire' ? ' · debt limit' : ' · selling');
+  $('track').innerHTML = PE.MULT.map((x, i) => '<div class="' + (i === S.pos ? 'on' : '') + '"><b>×' + x + '</b>loan ' + PE.LOAN[i] + '<br>' + PE.LIMIT[i] + ' debt</div>').join('');
+  $('mcards').innerHTML = '<div>Current card: <b>' + esc(S.card.back + ', ' + PE.cardText(S.card)) + '</b></div><div>Forecast: <b>' + (S.deck[0] ? esc(S.deck[0].back) : 'none') + '</b></div><div>First player: <b>' + esc(S.players[S.first].name) + '</b></div><div>Next round: <b>' + (S.round >= PE.ROUNDS ? 'game ends' : esc(S.players[S.passer == null ? (S.first + 1) % PE.NP : S.passer].name) + (S.passer == null ? '</b> unless someone passes first<b>' : '')) + '</b></div>';
+  $('dkeybox').innerHTML = debtKey();
+  $('mystats').innerHTML = [['Cash', money(p.cash)], ['Debt', p.debt], ['Interest due', PE.bracket(p.debt)], ['Assets', p.assets], ['Income', p.comps.reduce((s, id) => s + PE.income(C(id)), 0)]].map(([a, b]) => '<div><b>' + b + '</b>' + a + '</div>').join('');
+  $('mycos').innerHTML = p.comps.map(id => coCard(C(id))).join('') || '<p class="mute">No companies.</p>';
+  $('row').innerHTML = S.row.map(id => coCard(C(id), '')).join('') || '<p class="mute">' + (S.preview.length ? 'The row is empty until the round ends.' : 'The row is empty.') + '</p>';
+  $('preview').innerHTML = S.preview.map(id => '<div class="co back">' + back(C(id)) + '</div>').join('') || '<p class="mute">No companies are waiting.</p>';
+  $('discards').textContent = (S.discard || []).length ? ' · ' + S.discard.length + ' in the discard pile' : '';
+  $('sides').innerHTML = [['M', 'Merger sides'], ['C', 'Conglomerate sides']].map(([k, t]) => '<button id="side' + k + '" aria-pressed="' + (sideView === k) + '"' + (sideView === k ? ' class="go"' : '') + '>' + t + '</button>').join('');
+  for (const k of ['M', 'C']) $('side' + k).onclick = () => { sideView = k; render(); };
+  $('majors').innerHTML = S.majors.map(k => '<div class="co major' + (k.used ? ' used' : '') + '">' + majorCard(blank(k, sideView)) + (k.used ? '<div class="cap">Taken by ' + esc(S.players[k.by].name) + '</div>' : '') + '</div>').join('');
+  $('opps').innerHTML = S.players.filter(q => q.i !== ME).map(q => '<div><h3 style="font-size:18px">' + esc(q.name) + ' <span class="mute" style="font-size:14px">(' + esc((PE.botOf(q).label || 'player').toLowerCase()) + ')</span></h3><div class="stats">' +
+    [['Cash', money(q.cash)], ['Debt', q.debt], ['Assets', q.assets]].map(([a, b]) => '<div><b style="font-size:20px">' + esc(b) + '</b>' + a + '</div>').join('') + '</div><div class="grid">' + (q.comps.map(id => coCard(C(id))).join('') || '<p class="mute">No companies.</p>') + '</div></div>').join('');
+  $('log').innerHTML = S.log.filter(l => !l.x).map(l => '<p><span class="mute">R' + l.r + '</span> ' + esc(l.t) + '</p>').join('');
+  renderAct();
+}
+
+const ACTIONS = [
+  ['loans', 'Take loans'], ['pay', 'Pay off debt'], ['strip', 'Strip assets'], ['lease', 'Lease back'],
+  ['place', 'Place assets'], ['sell', 'Sell assets'], ['squeeze', 'Squeeze'], ['merge', 'Merge'], ['pass', 'Pass']
+];
+const canPlace = c => { const v = PE.needs(c), p = me(); return v > 0 && PE.BUY * Math.max(0, v - p.assets) <= p.cash; };
+function avail(a) {
+  const p = me(), cs = p.comps.map(C);
+  return {
+    loans: PE.maxLoans(p) > 0, pay: p.cash >= 1 && (p.debt > 0 || cs.some(c => c.dk)), strip: cs.some(PE.hasWhole), lease: cs.some(PE.hasWhole) && p.cash >= 1,
+    place: cs.some(canPlace), sell: p.assets > 0, squeeze: cs.some(c => c.type === 'major'), merge: cs.filter(c => c.type === 'minor').length >= 2, pass: true
+  }[a];
+}
+// cards you click to choose. items: [value, company, caption]
+const picks = (name, items, type = 'radio') => '<div class="picks">' + items.map(([v, c, cap], k) => '<label class="pick"><input class="sel" type="' + type + '" name="' + name + '" id="' + name + k + '" value="' + esc(v) + '"' + (type === 'radio' && k === 0 ? ' checked' : '') + ' aria-label="' + esc(c.name) + '">' + coCard(c, cap) + '</label>').join('') + '</div>';
+const val = name => document.querySelector('input[name="' + name + '"]:checked')?.value;
+const vals = name => [...document.querySelectorAll('input[name="' + name + '"]:checked')].map(e => e.value);
+const note = t => '<p class="mute" style="margin:0">' + t + '</p>';
+
+function renderAct() {
+  const pr = $('prompt'), ct = $('controls'), fm = $('form');
+  ct.innerHTML = ''; fm.innerHTML = '';
+  if (NET.lost) { pr.textContent = 'Lost the connection to the host'; return; }
+  if (NET.pending) { pr.textContent = 'Sending your move…'; return; }
+  if (S.over) {
+    pr.textContent = S.final[0].name === me().name ? 'You win' : S.final[0].name + ' wins';
+    fm.innerHTML = '<div id="final">' + S.final.map(f => '<div><span>' + esc(f.name) + '<br><span class="mute" style="font-size:14px;font-weight:400">cash ' + money(f.cash) + ' + assets ' + money(f.assets) + ' + companies ' + money(f.companies) + ' − debt ' + f.debt + '</span></span><span>' + (f.bankrupt ? 'Bankrupt' : money(f.total)) + '</span></div>').join('') + '</div>' + note((S.tie ? 'Tied on cash, so it came down to ' + S.tie + '. ' : '') + (S.bankrupt != null ? S.players[S.bankrupt].name + ' went bankrupt, which ended the game in round ' + S.round + '. ' : '') + 'Everything is sold at the final market. Then all debt, including debt parked on companies, is paid off at 1 cash each.');
+    ct.innerHTML = '<button id="fbbtn">Send feedback</button>'; $('fbbtn').onclick = showEnd;
+    return;
+  }
+  if (S.phase === 'nominate') return renderNominate(pr, ct, fm);
+  if (S.phase === 'raise') return renderRaise(pr, ct, fm);
+  if (S.phase === 'auction') {
+    const a = S.auc, c = C(a.id), b = PE.aucNext(S);
+    const head = (a.kind === 'float' ? 'Auction: ' : 'Sale: ') + c.name + (a.seller != null ? ' from ' + (a.seller === ME ? 'you' : S.players[a.seller].name) : '');
+    fm.innerHTML = coCard(c, a.kind === 'float' ? '' : undefined) + (c.dk ? note('The buyer gets ' + PE.debtOn(c) + ' debt with it. It stays on the company, interest-free, until it’s paid off, sold or merged.') : '');
+    if (b === ME) {
+      const min = PE.aucMin(S);
+      pr.textContent = head + '. ' + (a.hb == null ? 'Opening price ' + money(min) : 'High bid ' + money(a.high) + ' by ' + S.players[a.hb].name) + '.';
+      if (a.kind === 'float' && S.round === 1) fm.innerHTML += note(raiseNote().trim());
+      ct.innerHTML = '<label style="display:flex;gap:8px;align-items:center">Bid <input id="bidamt" type="number" step="0.5" value="' + min + '" min="' + min + '" style="width:100px"></label><button class="go" id="bid">Bid</button><button id="drop">Drop out</button>';
+      $('bid').onclick = () => { const e = PE.aucBid(S, ME, $('bidamt').value); if (e) return err(e); err(''); step(); };
+      $('drop').onclick = () => { PE.aucPass(S, ME); err(''); step(); };
+    } else pr.textContent = head + '. ' + (b != null ? S.players[b].name + ' is deciding…' : 'Settling…');
+    return;
+  }
+  if (S.phase === 'fire') return renderFire(pr, ct, fm);
+  if (S.phase === 'saleSetup') return renderSales(pr, ct, fm);
+  if (S.phase !== 'action') { pr.textContent = 'Working…'; return; }
+  const cp = PE.curPlayer(S);
+  if (cp !== ME) { pr.textContent = S.players[cp].name + ' is taking a turn…'; return; }
+  pr.textContent = 'Your turn: choose an action';
+  ct.innerHTML = ACTIONS.map(([k, t]) => '<button id="a_' + k + '"' + (ui === k ? ' class="go"' : '') + (avail(k) ? '' : ' disabled') + '>' + t + '</button>').join('');
+  ACTIONS.forEach(([k]) => { $('a_' + k).onclick = () => { ui = k; err(''); renderAct(); }; });
+  if (ui) buildForm(ui);
+}
+
+// over the debt limit: the player chooses how to raise the money
+function renderFire(pr, ct, fm) {
+  const p = S.players[S.fireQ[0]], n = PE.overBy(p);
+  if (p.i !== ME) { pr.textContent = p.name + ' is over the debt limit…'; return; }
+  const cs = p.comps.map(C).filter(PE.hasWhole), short = Math.max(0, n - p.cash);
+  pr.textContent = 'You’re over the debt limit: pay off ' + n + ' debt now';
+  ct.innerHTML = '<button class="go" id="fpay"' + (short ? ' disabled' : '') + '>Pay ' + n + ' cash</button>' + (p.assets ? '<label style="display:flex;gap:8px;align-items:center">Assets <input type="number" id="fn" min="1" max="' + p.assets + '" value="' + Math.max(1, Math.min(p.assets, Math.ceil(short / PE.mult(S)))) + '" style="width:80px"></label><button id="fsell">Sell for ' + PE.mult(S) + ' each</button>' : '');
+  fm.innerHTML = note('You have ' + money(p.cash) + ' cash' + (short ? ' and need ' + money(short) + ' more' : '') + '. The limit is ' + PE.DEBT_MAX + '. You can use cash, sell assets from your track, strip your companies, or do any mix of these.') +
+    (cs.length ? '<div class="picks">' + cs.map((c, i) => '<div class="pick">' + coCard(c) + '<div class="more"><button id="fs' + i + '">Strip ' + PE.stripPlan(c, 1).strip + ' for ' + PE.STRIP * PE.stripPlan(c, 1).strip + '</button></div></div>').join('') + '</div>' : '');
+  const act = e => { if (e) return err(e); err(''); step(); };
+  $('fpay').onclick = () => act(PE.firePay(S));
+  if (p.assets) $('fsell').onclick = () => act(PE.A_sellAssets(S, ME, $('fn').value));
+  cs.forEach((c, i) => { $('fs' + i).onclick = () => act(PE.A_strip(S, ME, c.id, 1)); });
+}
+
+// what has sold so far in this round's auctions
+const soldSoFar = () => { const x = []; for (const l of S.log) { if (l.r !== S.round) break; if (/ won .* for /.test(l.t)) x.unshift(l.t); } return x.length ? note('Sold so far: ' + x.map(esc).join(' ')) : ''; };
+const raiseNote = () => S.round === 1 ? ' In round 1 you can take loans or strip your company to pay after you win, so you can bid up to ' + money(PE.buyPower(S, me())) + '.' : '';
+function renderNominate(pr, ct, fm) {
+  const pi = S.noms[0];
+  if (pi !== ME) { pr.textContent = S.players[pi].name + ' is choosing a company to nominate…'; fm.innerHTML = soldSoFar(); return; }
+  pr.textContent = 'Nominate a company for auction, or pass';
+  ct.innerHTML = '<label style="display:flex;gap:8px;align-items:center">Opening price <input type="number" step="0.5" id="fstart" value="1" min="0" style="width:100px"></label><button class="go" id="nominate">Nominate</button><button id="nopick">Pass</button>';
+  fm.innerHTML = note('You have ' + money(me().cash) + ' cash.' + raiseNote() + ' If nobody else bids, you pay your opening price.') + soldSoFar() + picks('fc', S.row.map(id => [id, C(id), '']));
+  $('nominate').onclick = () => { const e = PE.startFloat(S, ME, val('fc'), $('fstart').value); if (e) return err(e); err(''); step(); };
+  $('nopick').onclick = () => { PE.skipNomination(S, ME); err(''); step(); };
+}
+// round 1 only: the winner can borrow or strip to cover the price
+function renderRaise(pr, ct, fm) {
+  const a = S.auc, p = S.players[a.hb], c = C(a.id);
+  if (a.hb !== ME) { pr.textContent = p.name + ' is paying for ' + c.name + '…'; return; }
+  const short = Math.max(0, a.high - p.cash), most = PE.maxLoans(p), L = PE.LOAN[S.pos], cs = p.comps.map(C).filter(PE.hasWhole);
+  pr.textContent = 'You won ' + c.name + ' for ' + money(a.high) + '. Raise the cash to pay';
+  ct.innerHTML = '<button class="go" id="rpay"' + (short ? ' disabled' : '') + '>Pay ' + money(a.high) + '</button>' + (most ? '<label style="display:flex;gap:8px;align-items:center">Loans <input type="number" id="rn" min="1" max="' + most + '" value="' + Math.max(1, Math.min(most, Math.ceil(short / L))) + '" style="width:80px"></label><button id="rloan">Borrow (' + L + ' cash for 5 debt each)</button>' : '');
+  fm.innerHTML = note('You have ' + money(p.cash) + ' cash' + (short ? ' and need ' + money(short) + ' more' : '') + '. You have ' + p.debt + ' debt.') + (cs.length ? '<div class="picks">' + cs.map((x, i) => { const s = PE.stripPlan(x, 1).strip; return '<div class="pick">' + coCard(x) + '<div class="more"><button id="rs' + i + '">Strip ' + s + ' for ' + PE.STRIP * s + '</button></div></div>'; }).join('') + '</div>' : '');
+  const act = e => { if (e) return err(e); err(''); step(); };
+  $('rpay').onclick = () => act(PE.payForCompany(S));
+  if (most) $('rloan').onclick = () => act(PE.A_loans(S, ME, $('rn').value));
+  cs.forEach((x, i) => { $('rs' + i).onclick = () => act(PE.A_strip(S, ME, x.id, 1)); });
+}
+
+function renderSales(pr, ct, fm) {
+  if (PE.setupPlayer(S) !== ME) { pr.textContent = S.players[PE.setupPlayer(S)].name + ' is choosing what to sell…'; return; }
+  const p = me(), L = PE.LIMIT[S.pos];
+  pr.textContent = 'End of round ' + S.round + ': sell companies?';
+  if (!p.comps.length) { ct.innerHTML = '<button class="go" id="nosale">Continue</button>'; $('nosale').onclick = () => { PE.declareSales(S, ME, []); step(); }; return; }
+  const sel = {}; p.comps.forEach(id => sel[id] = C(id).dk);
+  fm.innerHTML = note('Tick the companies to sell, cover their debt slots, and set an opening price. You have ' + p.debt + ' debt on your track. Other players bid first. Then the market card flips and the bank buys what’s left: it pays the company’s value and takes up to ' + L + ' of its debt slots at today’s market. You pay for any other covered slots.' + (S.round === PE.ROUNDS - 1 ? ' This is your last chance to sell: after round 8 everything is sold at the final market, and you pay all your remaining debt yourself.' : '')) +
+    '<div class="picks">' + p.comps.map((id, k) => { const c = C(id);
+      return '<div class="pick"><input class="sel" type="checkbox" id="sell' + k + '" aria-label="Sell ' + esc(c.name) + '"><div id="sc' + k + '">' + coCard(c) + '</div><div class="more"><label>Debt <select id="sd' + k + '">' +
+        [0, 1, 2, 3, 4].filter(j => j >= c.dk).map(j => '<option value="' + j + '"' + ((j - c.dk) * c.step > p.debt ? ' disabled' : '') + '>' + j * c.step + '</option>').join('') + '</select></label><label>Opening price <input type="number" step="0.5" id="so' + k + '"></label><span class="mute" id="sm' + k + '"></span></div></div>'; }).join('') + '</div>';
+  p.comps.forEach((id, k) => {
+    const upd = () => { const c = Object.assign({}, C(id), { dk: +$('sd' + k).value }), m = PE.bankMatch(S, c, c.dk); $('sc' + k).innerHTML = coCard(c); $('so' + k).value = m; $('sm' + k).textContent = money(m) + ' matches the bank today'; };
+    upd(); $('sd' + k).onchange = () => { $('sell' + k).checked = true; upd(); }; $('so' + k).oninput = () => { $('sell' + k).checked = true; };
+  });
+  ct.innerHTML = '<button class="go" id="dosale">Confirm sales</button><button id="nosale">Sell nothing</button>';
+  $('nosale').onclick = () => { err(''); PE.declareSales(S, ME, []); step(); };
+  $('dosale').onclick = () => {
+    const list = []; p.comps.forEach((id, k) => { if ($('sell' + k).checked) list.push({ id, k: +$('sd' + k).value, open: $('so' + k).value }); });
+    if (!list.length) return err('Tick a company to sell, or choose Sell nothing.');
+    const e = PE.declareSales(S, ME, list); if (e) return err(e); err(''); step();
+  };
+}
+
+function err(t) { $('err').textContent = t; }
+function done(e) { if (e) return err(e); err(''); ui = null; PE.afterAction(S); step(); }
+
+function buildForm(k) {
+  const fm = $('form'), p = me(), cs = p.comps.map(C), m = PE.mult(S);
+  const ok = '<div><button class="go" id="ok">Confirm</button></div>';
+  // slot count for strip, lease and place; only majors can have more than one
+  const slotPicker = '<label id="nslrow">How many slots <select id="nsl"></select></label>';
+  const slots = (max, text, onChange) => {
+    const cur = () => C(val('pc')), show = () => { $('pinfo').textContent = text(cur(), +$('nsl').value); };
+    const change = () => { onChange?.(cur(), +$('nsl').value); show(); };
+    const pick = () => { const n = max(cur()); $('nsl').innerHTML = Array.from({ length: n }, (_, i) => '<option>' + (i + 1) + '</option>').join(''); $('nslrow').style.display = n > 1 ? '' : 'none'; change(); };
+    fm.querySelectorAll('input[name=pc]').forEach(e => e.onchange = pick); $('nsl').onchange = change; pick(); return show;
+  };
+  if (k === 'loans') {
+    fm.innerHTML = '<label>Number of loans <input type="number" id="nl" value="1" min="1" max="' + PE.maxLoans(p) + '" style="width:90px"></label>' + '<p id="linfo" class="mute" style="margin:0"></p>' + ok;
+    const li = () => { const n = Math.max(1, Math.floor(+$('nl').value || 1)), d = p.debt + 5 * n; $('linfo').textContent = 'You get ' + money(PE.LOAN[S.pos] * n) + ' cash and go to ' + d + ' debt' + (d > PE.DEBT_MAX ? ', which is over the limit of ' + PE.DEBT_MAX + '.' : PE.bracket(d) ? ', paying ' + PE.bracket(d) + ' interest a round.' : ', with no interest.'); }; li(); $('nl').oninput = li;
+    $('ok').onclick = () => done(PE.A_loans(S, ME, $('nl').value));
+  } else if (k === 'pay') {
+    const park = cs.filter(c => c.dk);
+    fm.innerHTML = '<label>Debt on your track <input type="number" id="np" value="' + Math.min(p.debt, Math.floor(p.cash)) + '" min="0" max="' + p.debt + '" style="width:90px"></label>' + note('Each debt costs 1 cash.' + (park.length ? ' You can also clear debt parked on your companies.' : '')) +
+      (park.length ? '<div class="picks">' + park.map((c, i) => '<div class="pick">' + coCard(c) + '<div class="more"><label>Pay off <select id="pk' + i + '">' + Array.from({ length: c.dk + 1 }, (_, j) => '<option value="' + j + '">' + j * c.step + '</option>').join('') + '</select></label></div></div>').join('') + '</div>' : '') + ok;
+    $('ok').onclick = () => { const sl = {}; park.forEach((c, i) => sl[c.id] = +$('pk' + i).value); done(PE.A_pay(S, ME, $('np').value, sl)); };
+  } else if (k === 'strip' || k === 'lease') {
+    const strip = k === 'strip';
+    fm.innerHTML = note(strip ? 'Pays ' + PE.STRIP + ' times the value of the assets. Majors strip from the right.' : 'Costs 1 cash for each slot. The assets go to your track, and the company’s income drops by their value.') + slotPicker + '<p id="pinfo" style="margin:0"></p>' + picks('pc', cs.filter(PE.hasWhole).map(c => [c.id, c])) + ok;
+    slots(c => strip ? PE.wholeSlots(c) : Math.min(PE.wholeSlots(c), Math.floor(p.cash)), (c, n) => { if (!strip) return 'You get ' + PE.leaseSize(c, n) + ' in assets for ' + n + ' cash.'; const s = PE.stripPlan(c, n); return 'You get ' + PE.STRIP * s.strip + ' cash for ' + s.strip + ' in assets' + (s.lease ? ', and lease back ' + s.lease + ' more for ' + s.fee + ' cash so the leased slots stay full' : '') + '.'; });
+    $('ok').onclick = () => done(PE[strip ? 'A_strip' : 'A_lease'](S, ME, val('pc'), $('nsl').value));
+  } else if (k === 'squeeze') {
+    fm.innerHTML = note('Only majors can be squeezed. Each squeeze puts one more debt slot on the major, and a major with all four slots full can\u2019t be squeezed.') + picks('pc', cs.filter(c => c.type === 'major' && c.dk < 4).map(c => [c.id, c, 'Squeeze for ' + Math.floor(PE.income(c) / 2) + ', adds ' + c.step + ' debt'])) + ok;
+    $('ok').onclick = () => done(PE.A_squeeze(S, ME, val('pc')));
+  } else if (k === 'place') {
+    fm.innerHTML = note('Fill as many slots as you like on one company. You have ' + p.assets + ' in assets, and more cost ' + PE.BUY + ' each.') + slotPicker + '<label>Assets to use from your track <input type="number" id="own" min="0" style="width:90px"></label><p id="pinfo" style="margin:0"></p>' + picks('pc', cs.filter(canPlace).map(c => [c.id, c])) + ok;
+    const text = (c, n) => { const v = PE.needs(c, n), o = Math.max(0, Math.min(v, Math.floor(+$('own').value || 0))); return 'This takes ' + v + ' in assets. You buy ' + (v - o) + ' of them for ' + PE.BUY * (v - o) + ' cash.'; };
+    const show = slots(c => { let n = PE.openSlots(c); while (n > 1 && PE.BUY * Math.max(0, PE.needs(c, n) - p.assets) > p.cash) n--; return n; }, text, (c, n) => { $('own').value = Math.min(p.assets, PE.needs(c, n)); });
+    $('own').oninput = show;
+    $('ok').onclick = () => done(PE.A_place(S, ME, val('pc'), $('own').value, $('nsl').value));
+  } else if (k === 'sell') {
+    fm.innerHTML = '<label>Assets to sell <input type="number" id="ns" value="' + p.assets + '" min="1" max="' + p.assets + '" style="width:90px"></label>' + note('You have ' + p.assets + '. Each sells for ' + m + ' at today’s market.') + ok;
+    $('ok').onclick = () => done(PE.A_sellAssets(S, ME, $('ns').value));
+  } else if (k === 'merge') {
+    const mins = cs.filter(c => c.type === 'minor');
+    const cards = []; S.majors.forEach(c => { if (!c.used && mins.some(x => x.ind === c.ind)) for (const s of ['M', 'C']) cards.push([c.i + s, PE.IND[c.ind] + ' ' + c.size.toLowerCase() + (s === 'M' ? ' merger' : ' conglomerate') + ' (needs share ' + c[s] + ')']); });
+    if (!cards.length) { fm.innerHTML = note('No major card is left for your industries.'); return; }
+    fm.innerHTML = note('Choose the minors to merge.') + picks('mm', mins.map(c => [c.id, c]), 'checkbox') +
+      '<label>Major card <select id="mcard">' + cards.map(([v, t]) => '<option value="' + v + '">' + esc(t) + '</option>').join('') + '</select></label>' +
+      '<label>Namesake <select id="mname"><option value="">Strongest brand</option>' + mins.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name + ' (brand ' + c.brand + ')') + '</option>').join('') + '</select></label>' +
+      '<label>Leftover whole assets <select id="mextra"><option value="strip">Strip for ' + PE.STRIP + ' each</option><option value="lease">Lease back for 1 cash</option></select></label><p id="mplan" style="margin:0"></p><div id="mprev"></div>' + ok;
+    const args = () => { const cv = $('mcard').value; return [vals('mm'), parseInt(cv), cv.slice(-1), $('mname').value || null, $('mextra').value]; };
+    const plan = () => { const r = PE.mergePlan(S, ME, ...args());
+      $('mprev').innerHTML = r.err ? '' : coCard(r.major);
+      $('mplan').textContent = r.err ? r.err : ['You get this major' + (r.own ? ', using ' + r.own + ' assets from your track' : '') + (r.cost ? ', buying ' + r.bought + ' in assets for ' + r.cost : '') + '.', r.left ? (r.extra === 'lease' ? 'The ' + r.left + ' left over go to your track for 1 cash.' : 'The ' + r.left + ' left over are stripped for ' + PE.STRIP * r.left + '.') : '', r.debt ? r.debt + ' parked debt moves to your track.' : ''].join(' ').trim(); };
+    fm.querySelectorAll('input,select').forEach(e => e.onchange = plan); plan();
+    $('ok').onclick = () => done(PE.A_merge(S, ME, ...args()));
+  } else if (k === 'pass') {
+    fm.innerHTML = note('Passing ends your turns for this round. ' + (S.first === ME ? 'You already have the first player marker, so you can’t claim it for next round.' : S.passer != null ? S.players[S.passer].name + ' already passed first and goes first next round.' : 'You’d be the first to pass, so you’d take the first player marker next round and get the first pick in its auctions.')) + ok;
+    $('ok').onclick = () => done(PE.A_pass(S, ME));
+  }
+}
+
+// shows the recap if there's something new to tell this player; returns true if it opened
+function maybeRecap(mine, then) {
+  if (recap === 'off') { markSeen(); return false; }
+  if ($('recap').open || !(mine || recap === 'each')) return false;
+  const items = news();
+  // during the round's auctions, results are listed on the page, so the popup waits until they're all done
+  const hold = recap === 'mine' && ['nominate', 'raise', 'auction'].includes(S.phase) && items.every(l => l.kind === 'auction' || (l.kind === 'turn' && S.round === 1));
+  if (!items.length || hold) return false;
+  showRecap(items, then); return true;
+}
+function step() {
+  if (TUT) return tutAfter();
+  clearTimeout(timer); if (seen == null) markSeen();
+  render(); save(); cast();
+  if (PAUSE && !NET.started) return;
+  const a = actor(), wait = S.over || human(a), mine = S.over || a === ME;
+  if (NET.started) { // online, the recap never holds up the game
+    const again = () => { if (S) maybeRecap(S.over || actor() === ME, again); };
+    maybeRecap(mine, again); renderLobby(); if (S.over) maybeEnd();
+    if (NET.role === 'host' && !wait) timer = setTimeout(botStep, 800);
+    return;
+  }
+  if (maybeRecap(mine, wait ? (S.over ? maybeEnd : null) : () => { timer = setTimeout(botStep, 150); })) return;
+  if (S.over) maybeEnd();
+  if (wait) return;
+  timer = setTimeout(botStep, 650);
+}
+function botStep() {
+  if (S.phase === 'action') { PE.botAction(S, PE.curPlayer(S)); PE.afterAction(S); }
+  else if (S.phase === 'nominate') PE.botNominate(S);
+  else if (S.phase === 'raise') PE.botRaise(S);
+  else if (S.phase === 'auction') { const b = PE.aucNext(S); if (b == null) PE.aucResolve(S); else PE.botBid(S, b); }
+  else if (S.phase === 'saleSetup') PE.botSales(S, PE.setupPlayer(S));
+  else if (S.phase === 'fire') PE.botFire(S);
+  step();
+}
+
+$('recapmode').value = recap;
+$('recapmode').onchange = e => { recap = e.target.value; try { localStorage.setItem('pe-recap', recap); } catch {} };
+$('copylog').onclick = copyLog;
+// ---------- interest key: debt ranges and the interest each pays, with your band marked ----------
+const BANDS = [[0, 9, 0], [10, 14, 1], [15, 19, 3], [20, 24, 5], [25, 30, 8]];
+const BCOL = ['#e9f3e9', '#fff4d6', '#ffe6c7', '#ffd6cc', '#f7c1c1'];
+function debtKey() {
+  const d = me().debt, on = k => d >= BANDS[k][0] && (d <= BANDS[k][1] || k === BANDS.length - 1 && d > 30);
+  const cells = f => BANDS.map((b, k) => '<td style="background:' + BCOL[k] + '"' + (on(k) ? ' class="on"' : '') + '>' + f(b) + '</td>').join('');
+  return '<table class="dkey"><caption>Interest each round</caption><tr><th scope="row">Debt</th>' + cells(b => b[0] + '–' + b[1]) + '</tr><tr><th scope="row">Interest</th>' + cells(b => b[2]) + '</tr></table>';
+}
+
+// ---------- start menu ----------
+let PAUSE = true;
+const longDate = () => new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+function showMenu() {
+  if (TUT) tutEnd(false);
+  PAUSE = true; clearTimeout(timer);
+  const live = S && S.started && !S.over;
+  $('m_cont').hidden = !live; $('m_msg').textContent = '';
+  if (!$('menu').open) $('menu').showModal();
+  (live ? $('m_cont') : $('m_bots')).focus();
+}
+function closeMenu() { $('menu').onclose = null; if ($('menu').open) $('menu').close(); }
+function resume() { closeMenu(); PAUSE = false; S.started = true; step(); }
+$('m_cont').onclick = resume;
+$('m_bots').onclick = () => { closeMenu(); setup(true); };
+$('m_room').onclick = () => { closeMenu(); lobby(true); };
+$('m_tut').onclick = () => { closeMenu(); tutStart(); };
+$('menu').addEventListener('cancel', e => { if (!(S && S.started && !S.over)) e.preventDefault(); else { e.preventDefault(); resume(); } });
+$('menubtn').onclick = showMenu;
+
+// ---------- end of game: thanks and feedback email ----------
+const FEEDBACK = 'shanksmcfiddle@gmail.com';
+function mailHref() {
+  const d = S.date || longDate(), lines = ['Date: ' + d, 'Players: ' + S.players.map(p => p.name + (p.bot ? ' (' + PE.BOTS[p.bot].label + ' bot)' : '')).join(', ')];
+  if (S.final) lines.push('Final: ' + S.final.map(f => f.name + ' ' + (f.bankrupt ? 'bankrupt' : money(f.total))).join(', '));
+  lines.push('', 'Comments:', '', '', 'Game log (paste it below this line):', '');
+  return 'mailto:' + FEEDBACK + '?subject=' + encodeURIComponent('Private Equity Feedback ' + d) + '&body=' + encodeURIComponent(lines.join('\n'));
+}
+const tryCopy = t => { try { return navigator.clipboard.writeText(t).then(() => true, () => false); } catch { return Promise.resolve(false); } };
+function showEnd() {
+  const w = S.final[0], d = $('endpop');
+  d.innerHTML = '<h2>Thanks for playing!</h2><p class="mute" style="margin-top:-4px">' + esc(w.name) + (w.name === 'You' ? ' win' : ' wins') + ' with ' + money(w.total) + '.</p>' +
+    '<p>Please send your game log and any feedback that you think will help improve the game. We’ve copied this game log for you. Please click this button and paste it into your email. Feel free to leave any comments as well.</p>' +
+    '<div class="row"><a class="btn go" id="mailbtn" href="' + mailHref() + '" target="_blank" rel="noopener">Email the game log</a><button id="endcopy">Copy the log again</button><button id="endclose">Close</button></div>' +
+    '<p class="mute" id="endmsg" role="status">If no email opens, send it to ' + FEEDBACK + '.</p><div id="endfallback"></div>';
+  $('mailbtn').onclick = () => { tryCopy(logText()); };
+  $('endcopy').onclick = endCopy; $('endclose').onclick = () => d.close();
+  if (!d.open) d.showModal();
+  tryCopy(logText());
+}
+function endCopy() {
+  tryCopy(logText()).then(ok => {
+    if (ok) { $('endmsg').textContent = 'Game log copied. If no email opened, send it to ' + FEEDBACK + '.'; return; }
+    $('endmsg').textContent = 'Your browser blocked copying. Select the text below, copy it, and paste it into an email to ' + FEEDBACK + '.';
+    $('endfallback').innerHTML = '<textarea id="copybox2" readonly aria-label="Game log"></textarea>'; $('copybox2').value = logText(); $('copybox2').focus(); $('copybox2').select();
+  });
+}
+function maybeEnd() { const k = S.date + S.players.map(p => p.name).join() + S.final?.[0]?.total; if (TUT || !S.over || (NET.started ? endKey === k : S.endShown)) return; if (NET.started) endKey = k; else S.endShown = true; save(); showEnd(); }
+
+// ---------- tutorial: a staged game, with some steps played by the player ----------
+let TUT = null, REAL = null;
+const SM = id => S.comps[id];
+function tutBase() {
+  const s = PE.newGame(['smart', 'leaser', 'stripper']);
+  s.players.forEach(p => { p.comps.forEach(id => s.comps[id].owner = null); p.comps = []; });
+  ['R-1', 'H-1', 'E-1', 'D-1'].forEach((id, i) => { s.comps[id].owner = i; s.players[i].comps.push(id); });
+  s.row = ['R-2', 'R-4', 'R-3', 'D-2']; s.preview = ['H-3', 'E-4', 'D-5', 'R-6'];
+  s.compDeck = Object.keys(s.comps).filter(id => !/-1$/.test(id) && !s.row.includes(id) && !s.preview.includes(id));
+  s.pos = 3; s.card = { back: 'Bull', move: 0 }; const k = s.deck.findIndex(c => c.back === 'Bull'); s.deck.unshift(s.deck.splice(k, 1)[0]);
+  s.first = 0; s.noms = [0, 1, 2, 3]; s.phase = 'nominate'; s.log = []; s.seq = 0; s.started = true; s.date = longDate();
+  return s;
+}
+const tgive = (s, id, i) => { s.comps[id].owner = i; s.players[i].comps.push(id); };
+// after round 1: you won Fenwick with two loans, and Leaseback Partners won Lucky Noodle
+function tutAfterR1() {
+  const s = tutBase();
+  tgive(s, 'R-4', 0); tgive(s, 'D-2', 2);
+  s.players[0].debt = 10; s.players[0].cash = 1; s.players[2].debt = 5; s.players[2].cash = 0.5;
+  s.row = ['R-2', 'R-3']; s.noms = []; s.phase = 'action'; s.act = 0;
+  s.log = [{ n: 3, r: 1, t: 'Vulture Capital didn’t nominate a company.' }, { n: 2, r: 1, t: 'Leaseback Partners won Lucky Noodle for 3, with its asset.' }, { n: 1, r: 1, t: 'You won Fenwick & Sons Hardware for 6, with its asset.' }]; s.seq = 3;
+  return s;
+}
+// round 2, your first turn: you also won Pennywise Outlet and Bluebird Home Goods; Scalpel Capital has the marker
+function tutMid() {
+  const s = tutAfterR1(); s.round = 2; s.row = ['H-3', 'E-4']; s.preview = ['D-5', 'R-6', 'H-5', 'E-6'];
+  tgive(s, 'R-2', 0); tgive(s, 'R-3', 0); s.players[0].cash = 5;
+  s.phase = 'action'; s.first = 1; s.act = 3; s.out = {}; s.passer = null;
+  s.log.unshift({ n: 5, r: 2, t: 'You won Bluebird Home Goods for 2.' }, { n: 4, r: 2, t: 'You won Pennywise Outlet for 2, with its asset.' }); s.seq = 5;
+  return s;
+}
+const tutLeased = () => { const s = tutMid(); PE.A_lease(s, 0, 'R-1', 1); return s; };
+const tutPlaced = () => { const s = tutLeased(); PE.A_place(s, 0, 'R-3', 2, 1); return s; };
+const retailLarge = s => s.majors.find(m => m.ind === 'R' && m.size === 'Large');
+const tutMerged = () => { const s = tutPlaced(); PE.A_merge(s, 0, ['R-1', 'R-4', 'R-2'], retailLarge(s).i, 'M', 'R-2', 'strip'); return s; };
+// staged major cards for the major companies screens; mk adds a red outline around part of a card
+const smallR = () => S.majors.find(m => m.ind === 'R' && m.size === 'Small');
+const exMajor = (side, w, l, named) => Object.assign(blank(smallR(), side), named ? { blank: false, name: 'Example Retail Major', brand: 3, base: 3 } : {}, { w, l });
+const mk = (svgs, boxes) => svgs.replace(/<\/svg>\s*$/, boxes.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="none" stroke="${RED}" stroke-width="6"/>`).join('') + '</svg>');
+const majorScreen = (label, c, boxes) => () => { $('prompt').textContent = label; $('controls').innerHTML = ''; $('form').innerHTML = '<div class="co major">' + mk(majorCard(c()), boxes) + '</div>'; };
+const TSTEPS = [
+  { t: 'Welcome', s: tutBase, hi: [],
+    x: 'Welcome to Private Equity! You run an investment firm. You’ll buy small companies with borrowed money, then decide what to do with them: build them up, sell off everything they own, or merge them into something bigger. When the price is right, you sell them, along with as much of your debt as the buyer will take. After 8 rounds, everyone sells everything and pays back everything they owe. Whoever has the most cash wins.' },
+  { t: 'Your portfolio', s: tutBase, hi: ['#pf'],
+    x: 'This is your firm. You start with one company and no cash at all. Your debt and assets are tracked here too. Debt costs you interest at the end of every round, and you can never go over 30. Your assets are ones you’ve taken out of your companies by leasing them back, which you can put on other companies or sell.' },
+  { t: 'Reading a company card', s: tutBase, hi: ['#mycos .co'],
+    x: 'Every company works the same way. The icons show its industry and market share, and the stars show its brand power, which matters if it becomes the namesake of a merged company. The circle is its asset slot. A green asset means the company owns it, so it earns its full income every round. The three values are what it’s worth stripped, leased and whole. The red circles are for debt you put on it when you sell it.' },
+  { t: 'Whole, leased and empty', s: tutBase, hi: ['#act'], show: () => {
+      const c = SM('R-1'), v = st => Object.assign({}, c, { state: st });
+      $('prompt').textContent = 'Corner Mercantile in its three states, and Bluebird Home Goods as it comes in'; $('controls').innerHTML = '';
+      $('form').innerHTML = '<div class="grid">' + [['whole', 'Whole'], ['leased', 'Leased'], ['empty', 'Empty']].map(([k, t]) => '<div><b>' + t + '</b>' + coCard(v(k)) + '</div>').join('') + '<div><b>Comes in empty</b>' + coCard(SM('R-3')) + '</div></div>'; },
+    x: 'An asset can be in three states. Whole, the company earns 4 and is worth 6. Leased means you’ve sold the asset but the company rents it back, so it keeps running: it earns 4 minus the asset’s value, so 1, and is worth 3. Empty means the asset is gone. The company earns nothing and is worth only 1. Most of the game is choosing which state each company should be in. Some companies come in empty. Bluebird Home Goods has a yellow, dashed asset circle, which means it comes with no asset. It earns nothing until you place an asset worth 2 on it.' },
+  { t: 'How a round works', s: tutBase, hi: ['#status'],
+    x: 'Every round has three parts. First, players auction off new companies. Then everyone takes up to two turns, with one action per turn. Finally, every company pays its income, players sell companies, the market moves, and everyone pays interest. After 8 rounds, the game ends.' },
+  { t: 'The market', s: tutBase, hi: ['#market'],
+    x: 'The market sets three things. The multiplier is what the bank pays for companies and assets. The loan value is how much cash you get for each loan, and loans pay the most when the market is down. The debt number is how much debt the bank will take off a company it buys. The market moves at the end of every round. The forecast hints which way, but it isn’t always right.' },
+  { t: 'Auctions', s: tutBase, hi: ['#act'], strict: true,
+    task: 'Nominate Fenwick & Sons Hardware: tick its card, set an opening price and press Nominate.',
+    check: () => S.auc && S.auc.id === 'R-4', ok: 'You put Fenwick & Sons Hardware up for auction. Now the other funds raise the bid or drop out.',
+    x: 'Each round starts with auctions. Going around the table from the first player, everyone gets one chance to pick a company from the row and set an opening price. The others raise or drop out, and the last one left pays the bank and takes it. If nobody raises, you buy it at your opening price. You can pass instead, and you can still bid on everyone else’s picks. The face-down cards show which industries are coming next round.' },
+  { t: 'Bidding', strict: true, s: () => { const s = tutBase(); PE.startFloat(s, 0, 'R-4', 2); PE.aucBid(s, 1, 3); PE.aucBid(s, 2, 5); PE.aucPass(s, 3); return s; }, hi: ['#act'],
+    task: 'Leaseback Partners has bid 5. Bid 6 or more and press Bid.', check: () => S.auc && S.auc.hb === ME && S.auc.high >= 6, ok: 'Everyone else drops out, so you win Fenwick & Sons Hardware for your bid.',
+    x: 'When it’s your turn in an auction, raise the bid or drop out. Once you drop out, you can’t come back into that auction. Think about what the company is worth to you: Fenwick & Sons comes with an asset worth 4 and earns 5 a round, and it’s in the same industry as your starter.' },
+  { t: 'Paying in the first round', s: () => { const s = tutBase(); PE.startFloat(s, 0, 'R-4', 6); s.phase = 'raise'; return s; }, hi: ['#act'],
+    task: 'Borrow 2 loans, then press Pay 6.', check: () => me().comps.includes('R-4'), ok: 'Fenwick & Sons Hardware is yours. You have 10 debt and 1 cash left.',
+    x: 'Nobody has cash in round 1, so you can bid money you don’t have yet. When you win, take loans, strip a company you already own, or both to pay for it. At the current rate, each loan adds 5 to your debt and gives you 3.5 cash right now, so two loans cover your 6. You could also strip Corner Mercantile’s asset for 12 cash. You can only strip a company you already own, not the one you’re buying. From round 2 on, you can only bid cash you already have. For the tutorial, let’s borrow the money to make the purchase.' },
+  { t: 'Debt and interest', s: tutAfterR1, hi: ['#pf .stats', '#dkeybox'],
+    x: 'If you carry enough debt, you’ll need to pay interest, and the more debt you have, the more interest you pay at the end of each round. The key shows what that costs: 10 to 14 debt pays 1 cash of interest at the end of every round, and your band is outlined. Under 10 is free, and the interest climbs to 3, 5 and then 8 a round as you go deeper. If your debt ever goes past 30, you’re forced into a panic sale to pay it back down, and if you can’t, you go bankrupt and the game ends. Keep an eye on the other funds’ debt too: a fund near the top of a band may be about to sell companies to dump its debt.' },
+  { t: 'Your turn', s: tutMid, hi: ['#controls'],
+    x: 'After the auctions, everyone takes two turns, one action each. Taking loans and paying off debt are simple. Taking a loan adds 5 debt and gets you the market rate for loans, which is currently 3.5. Paying off debt costs 1 cash for every point of debt. The other actions are about your companies. You can take the same action on both turns. We’ve skipped ahead to round 2, and you’ve also bought Pennywise Outlet and Bluebird Home Goods.' },
+  { t: 'Stripping and leasing', s: tutMid, hi: ['#act'], strict: true,
+    task: 'Press Lease back, pick Corner Mercantile and press Confirm.', check: () => SM('R-1').state === 'leased', ok: 'Corner Mercantile now rents its asset. It earns 1 instead of 4, and 3 assets are on your track, ready to use somewhere else.',
+    x: 'Stripping sells a company’s assets for 4 cash per point, so it’s the fastest way to raise money. The company is left empty, though, earns nothing, and drops to its lowest value. Leasing back is gentler: pay 1 cash, the asset flips to leased, and it moves onto your asset track. The company keeps running with less income, and later you can put that asset somewhere else. Let’s lease back Corner Mercantile’s asset: you’ll pay 1 cash, get 3 assets on your track, and Corner Mercantile will earn 1 instead of 4.' },
+  { t: 'Placing and selling assets', s: tutLeased, hi: ['#act'], strict: true,
+    task: 'Press Place assets, pick Bluebird Home Goods and press Confirm.', check: () => SM('R-3').state === 'whole', ok: 'You used 2 assets from your track, and Bluebird Home Goods now earns 4 a round.',
+    x: 'Placing an asset fills an empty or leased slot, so the company earns its full income again. Use assets from your track, or buy them at 4 cash per point. You can also sell assets from your track at the market multiplier. Buying, stripping and leasing are how you move value between companies. Bluebird Home Goods came in empty, so it isn’t earning anything. Let’s use 2 of the assets you just leased back to fill it, so it earns 4 a round.' },
+  { t: 'Major companies', s: tutPlaced, hi: ['#controls'],
+    x: 'One of the most important actions you can take is merging two or more of your companies into a major. Before you try it, let’s take a closer look at the major companies.' },
+  { t: 'Major companies: mergers', s: tutPlaced, hi: ['#form'], show: majorScreen('The small Retail major, merger side', () => exMajor('M', 0, 0), [[26, 10, 100, 62]]),
+    x: 'There are two sizes of majors, small and large, and two types, mergers and conglomerates. A merger is made up of companies that are all from the same industry. Each industry has one small major and one large major. A major’s icons show how much market share you need, and you can’t use more companies than that number. So a small merger takes two companies with 2 market share between them, and a large merger takes two or three companies with at least 3. This is the small Retail major. You can tell because it has two Retail icons at the top, meaning it needs 2 market share in Retail.' },
+  { t: 'Major companies: asset slots', s: tutPlaced, hi: ['#form'], show: majorScreen('The small Retail major, merger side', () => exMajor('M', 0, 0), [[70, 78, 640, 142]]),
+    x: 'Majors show almost all of the same information as minor companies. First are the asset slots. The small majors have asset slots of 4, 2 and 2. The slots are yellow and dashed, so a major doesn’t come with any assets when you form it. You’ll fill them with assets from the merged companies, your asset track, or the supply. To show you how assets work, we’ll put some examples on this card.' },
+  { t: 'Major companies: filling slots', s: tutPlaced, hi: ['#form'], show: majorScreen('A whole asset in the first slot and a leased asset in the second', () => exMajor('M', 1, 1), [[70, 78, 640, 142]]),
+    x: 'Now our company has 4 whole assets and 2 leased assets. Assets on majors are added from left to right, whole assets first and then leased ones. The whole asset fills the first slot and the leased asset fills the next one. As with minors, a slot can’t hold a mix of whole and leased assets. When you strip or lease back assets, you go from right to left.' },
+  { t: 'Major companies: income', s: tutPlaced, hi: ['#form'], show: majorScreen('Income comes from the rightmost filled slot', () => exMajor('M', 1, 1), [[322, 222, 136, 52]]),
+    x: 'As with minors, a major’s income and value depend on its assets. Its income is the number under the rightmost slot with any asset in it. For this major, that’s 10, because there’s a leased asset in the second slot. That asset is leased, though, so subtract its value: the major earns 8.' },
+  { t: 'Major companies: value', s: tutPlaced, hi: ['#form'], show: majorScreen('Value comes from the rightmost whole slot', () => exMajor('M', 1, 1), [[81, 278, 144, 58]]),
+    x: 'A major’s value is the number under the rightmost slot with a whole asset. This one is worth 11. Two slots are filled, but only the first is whole, so you read the value under that one.' },
+  { t: 'Major companies: brand power and base price', s: tutPlaced, hi: ['#form'], show: majorScreen('The namesake’s brand power and the printed base price', () => exMajor('M', 1, 1, true), [[640, 14, 122, 62], [28, 364, 202, 88]]),
+    x: 'When you form a major, you pick one of the merged companies as its namesake and write its brand power in the box at the top. Whenever the major is sold to the bank, its brand power is added to its value. If the namesake here had 3 brand power, the bank would pay for 11 plus 3, so 14, times the market multiplier. If a major has no whole assets, it sells for this printed base price plus its brand power instead.' },
+  { t: 'Major companies: conglomerates', s: tutPlaced, hi: ['#form'], show: majorScreen('The small Retail major, conglomerate side', () => exMajor('C', 0, 0), [[26, 10, 140, 62]]),
+    x: 'Earlier, we said there are two types of majors. A conglomerate works the same way as a merger, except its companies must all be from different industries. Conglomerates also need more market share: 3 for a small one and 4 for a large one. Even though the companies are from different industries, one of them must match the card’s industry. So to make a conglomerate with this card, you’ll need a Retail company.' },
+  { t: 'Merging companies', s: tutPlaced, hi: ['#mycos'],
+    x: 'Now that you know how majors work, let’s merge some companies. Corner Mercantile, Fenwick & Sons and Pennywise Outlet are all Retail with 1 market share each, so together they can form the large Retail merger. Bluebird Home Goods stays out, since a large merger can’t use more than three companies.' },
+  { t: 'Merging companies', s: tutPlaced, hi: ['#act'], strict: true,
+    task: 'Press Merge, tick Corner Mercantile, Fenwick & Sons Hardware and Pennywise Outlet, pick the Retail large merger, choose Pennywise Outlet as the namesake and press Confirm.',
+    check: () => me().comps.some(id => SM(id).type === 'major' && SM(id).size === 'Large' && SM(id).name === 'Pennywise Outlet'), ok: 'You formed Pennywise Outlet, a large Retail major. That card is gone for everyone else.',
+    x: 'When you form a major, its first slot must be filled with whole assets. The whole assets from the merging companies go there first. If they’re not enough, top up the slot from your track or the supply. Leased assets go on next, in the next open slot. Fenwick & Sons has 4 whole assets and Pennywise has 1, so together they fill the first slot, which needs 5. Corner Mercantile has 3 leased assets, and 2 of them fill the second slot. The third can’t fill a slot on its own, so it goes back to the supply. Pick Pennywise Outlet as the namesake: its brand power is 4, so whenever the major is sold to the bank, 4 is added to its value.' },
+  { t: 'Squeezing a major', s: tutMerged, hi: ['#mycos', '#act'], strict: true,
+    task: 'Press Squeeze, pick your major and press Confirm.', check: () => S.log.some(l => /^You squeezed /.test(l.t)), ok: 'You took 5 cash, half of its income of 10, and the major now carries 3 debt.',
+    x: 'Your new major has a whole asset in its first slot and a leased asset in its second, so it earns 12 minus 2, or 10, and it’s worth 15. Finally, you can squeeze your majors for cash. When you squeeze one, you take half of its income right now, but it also takes on one more slot of debt. Squeezing this major gets you 5 cash and puts 3 debt on it. That debt stays on the company, costs no interest and doesn’t count toward your 30, but it lowers what you get when you sell the company, and you’ll pay it off at the end of the game if you still own it.' },
+  { t: 'Passing and the first player', s: tutMerged, hi: ['#act', '#mcards'], strict: true,
+    task: 'Press Pass and then Confirm.', check: () => S.out && S.out[ME], ok: 'You were the first to pass, so you’ll go first next round.',
+    x: 'You don’t have to use both turns. Passing ends your turns for the round. The first player to pass, other than whoever has the marker now, goes first next round, which means first pick in the auctions. If nobody else passes, the marker moves one seat clockwise. Scalpel Capital has the marker this round, so if you pass now, it comes to you.' },
+  { t: 'Selling companies', s: () => { const s = tutMerged(); s.phase = 'saleSetup'; s.saleSetup = 3; s.sales = []; s.saleIdx = 0; return s; }, hi: ['#act'], strict: true,
+    task: 'Tick Bluebird Home Goods, set its debt to 3 and press Confirm sales.', check: () => S.sales.some(x => x.id === 'R-3'), ok: 'Bluebird Home Goods is up for sale with 3 of your debt on it. That debt left your track.',
+    x: 'At the end of the round, every company pays its income first, so a company you’re about to sell still pays you this round. Then you can put companies up for sale. This is your chance to get rid of debt: put some of yours onto the company, and it goes with it to whoever buys it. The other players bid first. Your opening price can even be negative, which means you’re paying someone to take it.' },
+  { t: 'Selling to the bank', s: tutSold, hi: ['#market', '#pf .stats'],
+    x: 'If nobody buys a company, the market moves and then the bank buys it at its value times the new multiplier. The market went up to ×2.5, and Bluebird Home Goods is worth 5 with its asset, so the bank paid 12.5. It also took 2 debt off the company, and you paid the third. Timing matters: selling just after a bull market can pay double what it would in a bust.' },
+  { t: 'Interest and the debt limit', s: tutSold, hi: ['#pf .stats', '#dkeybox'],
+    x: 'After the bank sale, everyone pays interest on their debt. Moving 3 debt onto Bluebird Home Goods took you from 10 down to 7, which is under 10, so you owed nothing this round. Interest climbs from 1 up to 8 a round as your debt grows. If anything pushes you over 30, you must raise cash right away to get back down. If you can’t, you go bankrupt, the game ends, and you can’t win.' },
+  { t: 'Recaps and the log', s: tutSold, hi: ['.rl', '#logband'],
+    x: 'Recaps show what the other funds did since your last move. You can set them to pop up before your turn, after every move, or not at all. The Log keeps everything that happened, round by round.' },
+  { t: 'Winning the game', s: tutOver, hi: ['#act'],
+    x: 'Round 8 ends differently: companies pay their income, but there are no company sales and no interest. That makes round 7 your last chance to pass debt on to someone else. After round 8’s income, the last market card flips, everyone sells all their assets and companies to the bank, with each major’s brand power added, and then pays off every point of debt. The most cash wins. In a tie, the player with the fewest whole assets wins, then the one with the most debt.' },
+  { t: 'Quick tips', s: tutSold, hi: [],
+    x: 'A few tips before you start. Borrow when the market is down, since loans pay more. Strip when you need cash fast, but a company full of whole assets is worth more when the market is up. Watch the major cards, because once they’re gone, nobody can merge. At the end of the game you’ll be able to email your game log and feedback to the designer. Have fun!' }
+];
+// the end-of-round sale: nobody bids on Bluebird, the market rises one step and the bank buys it
+function tutSold() {
+  const s = tutMerged(); s.deck[0] = { back: 'Bull', move: 1 };
+  s.phase = 'saleSetup'; s.saleSetup = 0; s.sales = []; s.saleIdx = 0;
+  for (let k = 0; k < 4; k++) { const i = PE.setupPlayer(s); PE.declareSales(s, i, i ? [] : [{ id: 'R-3', k: 3, open: 0 }]); }
+  while (s.phase === 'auction') { const b = PE.aucNext(s); if (b == null) PE.aucResolve(s); else PE.aucPass(s, b); }
+  return s;
+}
+function tutOver() {
+  const s = tutMerged(); s.round = 8; s.over = true; s.phase = 'over';
+  s.final = [{ name: 'You', cash: 118.5, assets: 4, companies: 51, debt: 12, total: 161.5 }, { name: 'Vulture Capital', cash: 92, assets: 0, companies: 66, debt: 5, total: 153 }, { name: 'Leaseback Partners', cash: 101, assets: 6, companies: 30, debt: 14, total: 123 }, { name: 'Scalpel Capital', cash: 87.5, assets: 0, companies: 18, debt: 0, total: 105.5 }];
+  return s;
+}
+function tutStart() { REAL = S; realSeen = [seen, was0]; PAUSE = true; clearTimeout(timer); TUT = { i: 0 }; tutShow(); }
+function tutEnd(toMenu) {
+  $('tutbox').hidden = true; $('tutdim').hidden = true; tutClear();
+  TUT = null; S = REAL || PE.newGame(bots); REAL = null; if (realSeen) [seen, was0] = realSeen; ui = null; err(''); render();
+  if (toMenu) showMenu();
+}
+function tutClear() { document.querySelectorAll('.tut-hi').forEach(e => e.classList.remove('tut-hi')); }
+function tutShow(msg) {
+  const st = TSTEPS[TUT.i]; TUT.done = !st.check; TUT.msg = msg || '';
+  S = st.s(); markSeen(); ui = null; err(''); render(); st.show?.(); tutPaint(true);
+}
+function tutPaint(scroll) {
+  const st = TSTEPS[TUT.i], n = TSTEPS.length, last = TUT.i === n - 1, box = $('tutbox');
+  tutClear(); const els = st.hi.flatMap(q => [...document.querySelectorAll(q)].slice(0, q === '#mycos .co' ? 1 : 9)); els.forEach(e => e.classList.add('tut-hi'));
+  $('tutdim').hidden = !els.length;
+  box.innerHTML = '<p class="mute" style="margin:0;font-size:14px">Step ' + (TUT.i + 1) + ' of ' + n + '</p><h2 id="tuttitle">' + esc(st.t) + '</h2><div class="tbody"><p>' + esc(st.x) + '</p>' +
+    (st.task ? '<p class="task' + (TUT.done ? ' did' : '') + '" role="status"><b>' + (TUT.done ? 'Done. ' : 'Your move: ') + '</b>' + esc(TUT.done ? st.ok : (TUT.msg ? TUT.msg + ' ' : '') + st.task) + '</p>' : '') + '</div>' +
+    '<div class="row">' + (TUT.i ? '<button id="tback">Back</button>' : '') + (last ? '<button class="go" id="tmenu">Back to menu</button>' : '<button class="go" id="tnext"' + (TUT.done ? '' : ' disabled') + '>Next</button><button id="tskip">Skip tutorial</button>') + '</div>';
+  box.hidden = false;
+  if ($('tback')) $('tback').onclick = () => { TUT.i--; tutShow(); };
+  if ($('tnext')) $('tnext').onclick = () => { TUT.i++; tutShow(); };
+  if ($('tskip')) $('tskip').onclick = () => tutEnd(true);
+  if ($('tmenu')) $('tmenu').onclick = () => tutEnd(true);
+  if (scroll && els[0]) els[0].scrollIntoView({ block: innerWidth < 700 ? 'start' : 'center', behavior: 'instant' });
+}
+// called by step() instead of letting bots move
+function tutAfter() {
+  const st = TSTEPS[TUT.i]; render(); st.show?.();
+  if (st.check && !TUT.done) {
+    if (st.check()) TUT.done = true;
+    else if (st.strict) return tutShow('Not quite.');
+  }
+  tutPaint(false); if (TUT.done && $('tnext')) $('tnext').focus({ preventScroll: true });
+}
+
+window.PEUI = { get S() { return S; } }; // for testing
+$('playonline').onclick = () => lobby($('online').hidden);
+loadSolo(); step(); showMenu();
+}
+</script>
+</body>
+</html>
