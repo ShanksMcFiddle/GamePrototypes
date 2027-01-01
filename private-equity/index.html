@@ -189,18 +189,18 @@ header h1{font-size:clamp(26px,4vw,40px)}
 <div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px"><button id="copylog">Copy full log</button><span class="mute" id="logmsg" role="status" style="font-size:14px">Every move since the game started, plus where everyone stood each round.</span></div>
 <textarea id="logtext" hidden readonly aria-label="Full game log"></textarea>
 <div id="log"></div>
-<p class="mute" style="font-size:13px;max-width:760px">Prototype rules: v3.10. Assets cost 4 and strip for 4. Debt leaves your track when you load it onto a company. Assumptions: leftover assets from a merge cost 1 cash in total to lease back, unpaid interest is added to your debt, the debt limit is checked after interest, a bankrupt player comes last, minors the bank buys go to the discard pile, merged minors and majors leave the game, in round 1 you can strip only companies you already own to pay for a purchase, bots borrow only up to their usual comfort level to buy, and the last round has no sale phase or interest: companies pay income, the market card flips, then everything is sold and all debt is paid off. With a variable end, one of three shuffled cards says "Last round". One is turned over after income in rounds 6, 7 and 8.</p>
+<p class="mute" style="font-size:13px;max-width:760px">Prototype rules: v3.10. Assets cost 4 and strip for 4. Debt leaves your track when you load it onto a company. Assumptions: leftover assets from a merge cost 1 cash in total to lease back, unpaid interest is added to your debt, the debt limit is checked after interest, a bankrupt player comes last, minors the bank buys go to the discard pile, merged minors and majors leave the game, in round 1 you can strip only companies you already own to pay for a purchase, bots borrow only up to their usual comfort level to buy, and the last round has no sale phase or interest: companies pay income, the market card flips, then everything is sold and all debt is paid off. With a variable end, two "Last round" cards are shuffled with two market cards, under the first five market cards. When the first one comes up, the next round is the last.</p>
 </div></section>
 
 <script src="peerjs.min.js"></script>
 <script>
 // Game logic for the private equity prototype (rules v3.10). No DOM here so it can be tested headless.
 var PE = (function () {
-  const VERSION = 43, RULES = 'v3.10';
+  const VERSION = 44, RULES = 'v3.10';
   const MULT = [1, 1, 1.5, 2, 2.5, 3, 4];
   const LOAN = [4.5, 4, 4, 3.5, 3, 3, 2.5]; // cheapest when the market is down
   const LIMIT = [0, 1, 1, 2, 2, 3, 4]; // debt slots the bank takes per company
-  const MAX_ROUNDS = 8, END_FROM = 6, TURNS = 2, NP = 4, ROW = 4, PREVIEW = 4;
+  const MAX_ROUNDS = 8, TURNS = 2, NP = 4, ROW = 4, PREVIEW = 4;
   const STRIP = 4, BUY = 4, FEE = 1, DEBT_MAX = 30;
   const IND = { H: 'Healthcare', R: 'Retail', E: 'Electronics', D: 'Dining' };
 
@@ -264,7 +264,6 @@ var PE = (function () {
     bots = DEFAULT_BOTS.map((d, i) => bots && BOTS[bots[i]] ? bots[i] : d);
     const S = { v: VERSION, round: 1, act: 0, first: 0, phase: 'action', pos: 3, log: [], comps: {}, players: [], row: [], preview: [], compDeck: [], discard: [], majors: [], auc: null, sales: [], saleIdx: 0, saleSetup: 0, over: false, final: null, seq: 0, playerSales: 0, bankSales: 0 };
     S.opts = cleanOpts(opts); S.rounds = S.opts.rounds === 'var' ? MAX_ROUNDS : S.opts.rounds; // the last round there could be
-    if (S.opts.rounds === 'var') { S.endCards = shuffle(['last', 'on', 'on']); S.goOn = 0; } // one card for each of rounds 6, 7 and 8
     for (const ind in NAMES) NAMES[ind].forEach((name, k) => {
       const f = PROFILES[k], id = ind + '-' + (k + 1);
       S.comps[id] = { id, type: 'minor', name, ind, profile: f.key, share: f.share, brand: f.brand, av: f.av, inc: f.inc, has: f.has, step: f.step, prices: f.prices, state: f.has ? 'whole' : 'empty', dk: 0, owner: null };
@@ -277,6 +276,10 @@ var PE = (function () {
     const starters = shuffle(['H-1', 'R-1', 'E-1', 'D-1']);
     S.players.forEach((p, i) => give(S, starters[i], i));
     S.deck = marketDeck();
+    if (S.opts.rounds === 'var') { // two "Last round" cards go in so that the last round is 6, 7 or 8, and the deck can't run out
+      const m = S.deck; S.varEnd = true; S.endKnown = false;
+      S.deck = [...m.slice(0, 5), ...shuffle([{ back: 'Bull', last: true }, { back: 'Bear', last: true }, m[5], m[6]]), m[7], m[8]];
+    }
     S.card = S.deck.shift();
     moveMarket(S, S.card);
     S.compDeck = shuffle(Object.keys(S.comps).filter(id => !/-1$/.test(id)));
@@ -304,6 +307,14 @@ var PE = (function () {
   function moveMarket(S, c) {
     if (c.move === 'C') S.pos += S.pos > 3 ? -1 : S.pos < 3 ? 1 : 0;
     else S.pos = Math.max(0, Math.min(6, S.pos + c.move));
+  }
+  // turns over the next market card. A "Last round" card makes the next round the last, then another card is turned over to move the market
+  function flipMarket(S) {
+    let c; while ((c = S.deck.shift()) && c.last) {
+      if (S.endKnown) log(S, 'Market deck: the other "Last round" card, so another card is turned over.');
+      else { S.endKnown = true; S.rounds = S.round + 1; log(S, 'Market deck: "Last round" card. Round ' + S.rounds + ' will be the last.'); }
+    }
+    S.card = c; moveMarket(S, c);
   }
   const curPlayer = S => (S.first + (S.act % NP)) % NP;
   const mult = S => MULT[S.pos];
@@ -597,12 +608,9 @@ var PE = (function () {
   // end of round: income first; the last round stops there and goes to the final sell-off
   function startSales(S) {
     collectIncome(S);
-    const card = S.endCards && S.round >= END_FROM ? S.endCards[S.round - END_FROM] : null;
-    if (card) log(S, 'End card: ' + (card === 'last' ? '"Last round". The game ends after this round.' : '"Keep playing". The game goes on to round ' + (S.round + 1) + '.'));
-    if (card === 'on') S.goOn = S.round;
-    if (card ? card === 'last' : S.round >= S.rounds) {
-      S.rounds = S.round; S.sales = []; log(S, 'The last round is over: no company sales and no interest.');
-      if (S.deck.length) { S.card = S.deck.shift(); moveMarket(S, S.card); log(S, 'Final market card: ' + S.card.back + ' back, "' + cardText(S.card) + '". Market now ×' + MULT[S.pos] + '.'); }
+    if (S.round >= S.rounds) {
+      S.sales = []; log(S, 'The last round is over: no company sales and no interest.');
+      if (S.deck.length) { flipMarket(S); log(S, 'Final market card: ' + S.card.back + ' back, "' + cardText(S.card) + '". Market now ×' + MULT[S.pos] + '.'); }
       return endGame(S);
     }
     S.phase = 'saleSetup'; S.saleSetup = 0; S.sales = []; S.saleIdx = 0; log(S, 'Round ' + S.round + ': time to sell companies.'); }
@@ -636,7 +644,7 @@ var PE = (function () {
   }
   function bankRound(S) {
     S.phase = 'resolving';
-    if (S.deck.length) { S.card = S.deck.shift(); moveMarket(S, S.card); log(S, 'Market card: ' + S.card.back + ' back, "' + cardText(S.card) + '". Market now ×' + MULT[S.pos] + ', loans pay ' + LOAN[S.pos] + ', bank takes ' + LIMIT[S.pos] + ' debt slot' + (LIMIT[S.pos] === 1 ? '' : 's') + '.'); }
+    if (S.deck.length) { flipMarket(S); log(S, 'Market card: ' + S.card.back + ' back, "' + cardText(S.card) + '". Market now ×' + MULT[S.pos] + ', loans pay ' + LOAN[S.pos] + ', bank takes ' + LIMIT[S.pos] + ' debt slot' + (LIMIT[S.pos] === 1 ? '' : 's') + '.'); }
     for (const s of S.sales) {
       if (s.sold) continue;
       const c = S.comps[s.id], p = S.players[s.pi], val = price(c) * mult(S), k = Math.min(c.dk, LIMIT[S.pos]);
@@ -710,7 +718,8 @@ var PE = (function () {
 
   // ---------- bots ----------
   // rounds left, counting this one. When the last round isn't known yet, it's the average of what could happen
-  const roundsLeft = S => !S.endCards || S.over ? S.rounds - S.round + 1 : S.goOn === S.round ? (S.round === END_FROM ? 2.5 : 2) : S.round <= END_FROM ? END_FROM + 2 - S.round : S.round === END_FROM + 1 ? 1.5 : 1;
+  const roundsLeft = S => !S.varEnd || S.endKnown ? S.rounds - S.round + 1 : S.round < 6 ? 23 / 3 - S.round : S.round === 6 ? 7 / 3 : 2;
+  const lastSales = S => S.round === S.rounds - 1 || (S.varEnd && !S.endKnown && S.round >= 5); // this may be the last chance to sell
   const horizon = S => Math.min(roundsLeft(S), 3);
   const basic = (S, c) => price(c) * mult(S) + income(c) * horizon(S);
   // what an empty minor gains if it's filled on the player's next turn; assets are only worth buying if there's time to earn them back
@@ -823,7 +832,7 @@ var PE = (function () {
     for (const id of p.comps) {
       const c = S.comps[id], shell = !hasWhole(c), late = roundsLeft(S) < 3;
       const sell = b.flip ? (shell ? c.has || c.type === 'major' || late : m >= 2.5 || (m >= 2 && next === 'Bear')) : (shell && (c.has || late)) || (m >= 3 && next !== 'Bull') || m === 4;
-      const lastChance = S.round === S.rounds - 1 && Math.min(debt, L * c.step) > income(c);
+      const lastChance = lastSales(S) && Math.min(debt, L * c.step) > income(c);
       if (!sell && !lastChance) continue;
       const aim = Math.min(4, L + (next === 'Bull' ? 1 : 0)); let k = c.dk; while (k < aim && debt >= c.step) { k++; debt -= c.step; }
       list.push({ id, k, open: Math.max(0, Math.floor(2 * (price(c) * m - Math.max(0, k - L) * c.step)) / 2) });
@@ -861,7 +870,7 @@ var PE = (function () {
     aucPass(S, pi); return null;
   }
 
-  return { BOTS, DEFAULT_BOTS, botOf, VERSION, RULES, MULT, LOAN, LIMIT, MAX_ROUNDS, END_FROM, cleanOpts, optsText, roundsLeft, sealNext, sealBid, sealReveal, pickWinner, botSeal, botPick, TURNS, NP, IND, STRIP, BUY, FEE, DEBT_MAX, maxLoans, overBy, canRaise, firePay, botFire, newGame, curPlayer, mult, income, price, debtOn, stateText, hasWhole, hasLeased, wholeSlots, openSlots, needs, stripPlan, leaseSize, bankMatch, bracket, cardText,
+  return { BOTS, DEFAULT_BOTS, botOf, VERSION, RULES, MULT, LOAN, LIMIT, MAX_ROUNDS, cleanOpts, optsText, roundsLeft, sealNext, sealBid, sealReveal, pickWinner, botSeal, botPick, TURNS, NP, IND, STRIP, BUY, FEE, DEBT_MAX, maxLoans, overBy, canRaise, firePay, botFire, newGame, curPlayer, mult, income, price, debtOn, stateText, hasWhole, hasLeased, wholeSlots, openSlots, needs, stripPlan, leaseSize, bankMatch, bracket, cardText,
     A_loans, A_pay, A_strip, A_lease, A_place, A_sellAssets, A_squeeze, A_pass, A_merge, mergePlan, possibleMerges,
     afterAction, startFloat, aucNext, aucMin, aucBid, aucPass, aucDone, aucResolve, setupPlayer, declareSales, bankRound, liquidation,
     botAction, botSales, botBid, botNominate, botRaise, buyPower, payForCompany, skipNomination };
@@ -916,7 +925,6 @@ const joined = () => NET.seats.filter(x => x.conn);
 function cast(only) {
   if (NET.role !== 'host' || !NET.started) return;
   const { log, ...rest } = S, s = { ...rest, compDeck: [], deck: S.deck.map((c, i) => i ? {} : { back: c.back }) }; // guests don't get the hidden cards
-  if (s.endCards) s.endCards = s.endCards.map(() => '');
   const bids = S.phase === 'sealed' ? S.auc.bids : null; // nor each other's hidden bids
   NET.seats.forEach((x, i) => {
     if (!x.conn || (only != null && only !== i)) return;
@@ -1074,7 +1082,7 @@ const optFields = k => '<div class="seats"><div><label for="' + k + 'rounds">Num
 function onOpts(k, then) {
   if (!$(k + 'rounds')) return;
   const show = () => {
-    $(k + 'rtext').textContent = opts.rounds === 'var' ? 'A hidden card decides which. You find out after everyone’s turns, before companies are sold.' : 'The last round has no company sales and no interest.';
+    $(k + 'rtext').textContent = opts.rounds === 'var' ? 'Hidden cards in the market deck decide which. You find out one round ahead, when the market moves.' : 'The last round has no company sales and no interest.';
     $(k + 'stext').textContent = opts.sales === 'hidden' ? 'Everyone bids in secret, then all bids are shown at once.' : 'Players take turns raising the bid or dropping out.';
   };
   $(k + 'rounds').onchange = $(k + 'sales').onchange = () => { opts = PE.cleanOpts({ rounds: $(k + 'rounds').value, sales: $(k + 'sales').value }); try { localStorage.setItem('pe-opts', JSON.stringify(opts)); } catch {} show(); then?.(); };
@@ -1176,7 +1184,7 @@ function news() {
     if (l.n <= (seen ?? S.seq)) break;
     if (l.x || /^\s/.test(l.t) || / nominated |nominate a company|^Auction:|^No player bought|put up|time to sell|must choose who gets|from the tied bids|^— Round|^Setup|^Game over|no more auctions/.test(l.t)) continue;
     const who = (l.t.match(new RegExp('^' + NAME())) || [''])[0];
-    const kind = /^((Final m|M)arket|End) card/.test(l.t) ? 'market' : /: (income|interest) /.test(l.t) ? 'income' : /^The bank bought|^Bids for | bought .* from /.test(l.t) ? 'sale' : / won .* for /.test(l.t) ? 'auction' : 'turn';
+    const kind = /^((Final m|M)arket card|Market deck)/.test(l.t) ? 'market' : /: (income|interest) /.test(l.t) ? 'income' : /^The bank bought|^Bids for | bought .* from /.test(l.t) ? 'sale' : / won .* for /.test(l.t) ? 'auction' : 'turn';
     if (kind === 'turn' && who === me().name) continue; // you know what you did
     out.unshift({ ...l, who, kind });
   }
@@ -1218,14 +1226,13 @@ async function copyLog() {
 }
 
 // true while it's still unknown which round is the last
-const maybeLast = () => !!S.endCards && !S.over && S.round < S.rounds && !(S.goOn && S.goOn >= S.rounds - 1);
-const endsSoon = () => maybeLast() && S.round >= PE.END_FROM && S.goOn !== S.round; // this round could be the last
+const maybeLast = () => S.varEnd && !S.endKnown && S.round < 7;
 function render() {
   const p = me();
   const cp = S.phase === 'action' ? S.players[PE.curPlayer(S)].name : '';
-  $('status').textContent = S.over ? 'Game over' : 'Round ' + S.round + ' of ' + (maybeLast() ? (S.round > PE.END_FROM || S.goOn ? '7 or 8' : '6, 7 or 8') : S.rounds) + (S.phase === 'action' ? ' · turn ' + (Math.floor(S.act / PE.NP) + 1) + ' of ' + PE.TURNS + ' · ' + cp : S.phase === 'nominate' || S.phase === 'raise' || (S.phase === 'auction' && S.auc.kind === 'float') ? ' · auctions' : S.phase === 'fire' ? ' · debt limit' : ' · selling');
+  $('status').textContent = S.over ? 'Game over' : 'Round ' + S.round + ' of ' + (maybeLast() ? (S.round === 6 ? '7 or 8' : '6, 7 or 8') : S.rounds) + (S.phase === 'action' ? ' · turn ' + (Math.floor(S.act / PE.NP) + 1) + ' of ' + PE.TURNS + ' · ' + cp : S.phase === 'nominate' || S.phase === 'raise' || (S.phase === 'auction' && S.auc.kind === 'float') ? ' · auctions' : S.phase === 'fire' ? ' · debt limit' : ' · selling');
   $('track').innerHTML = PE.MULT.map((x, i) => '<div class="' + (i === S.pos ? 'on' : '') + '"><b>×' + x + '</b>loan ' + PE.LOAN[i] + '<br>' + PE.LIMIT[i] + ' debt</div>').join('');
-  $('mcards').innerHTML = '<div>Current card: <b>' + esc(S.card.back + ', ' + PE.cardText(S.card)) + '</b></div><div>Forecast: <b>' + (S.deck[0] ? esc(S.deck[0].back) : 'none') + '</b></div><div>First player: <b>' + esc(S.players[S.first].name) + '</b></div><div>Next round: <b>' + (S.over || S.round >= S.rounds ? 'game ends' : (endsSoon() ? 'if the game goes on, ' : '') + esc(S.players[S.passer == null ? (S.first + 1) % PE.NP : S.passer].name) + (S.passer == null ? '</b> unless someone passes first<b>' : '')) + '</b></div>';
+  $('mcards').innerHTML = '<div>Current card: <b>' + esc(S.card.back + ', ' + PE.cardText(S.card)) + '</b></div><div>Forecast: <b>' + (S.deck[0] ? esc(S.deck[0].back) : 'none') + '</b></div><div>First player: <b>' + esc(S.players[S.first].name) + '</b></div><div>Next round: <b>' + (S.over || S.round >= S.rounds ? 'game ends' : esc(S.players[S.passer == null ? (S.first + 1) % PE.NP : S.passer].name) + (S.passer == null ? '</b> unless someone passes first<b>' : '')) + '</b></div>';
   $('dkeybox').innerHTML = debtKey();
   $('mystats').innerHTML = [['Cash', money(p.cash)], ['Debt', p.debt], ['Interest due', PE.bracket(p.debt)], ['Assets', p.assets], ['Income', p.comps.reduce((s, id) => s + PE.income(C(id)), 0)]].map(([a, b]) => '<div><b>' + b + '</b>' + a + '</div>').join('');
   $('mycos').innerHTML = p.comps.map(id => coCard(C(id))).join('') || '<p class="mute">No companies.</p>';
@@ -1365,7 +1372,7 @@ function renderSales(pr, ct, fm) {
   pr.textContent = 'End of round ' + S.round + ': sell companies?';
   if (!p.comps.length) { ct.innerHTML = '<button class="go" id="nosale">Continue</button>'; $('nosale').onclick = () => { PE.declareSales(S, ME, []); step(); }; return; }
   const sel = {}; p.comps.forEach(id => sel[id] = C(id).dk);
-  fm.innerHTML = note('Tick the companies to sell, cover their debt slots, and set ' + (hid ? 'a minimum bid' : 'an opening price') + '. You have ' + p.debt + ' debt on your track. Other players bid first' + (hid ? ', in secret' : '') + '. Then the market card flips and the bank buys what’s left: it pays the company’s value and takes up to ' + L + ' of its debt slots at today’s market. You pay for any other covered slots.' + (S.round === S.rounds - 1 ? ' This is your last chance to sell: after round ' + S.rounds + ' everything is sold at the final market, and you pay all your remaining debt yourself.' : S.endCards && S.round >= PE.END_FROM - 1 ? ' This could be your last chance to sell: if round ' + (S.round + 1) + ' is the last, it has no company sales.' : '')) +
+  fm.innerHTML = note('Tick the companies to sell, cover their debt slots, and set ' + (hid ? 'a minimum bid' : 'an opening price') + '. You have ' + p.debt + ' debt on your track. Other players bid first' + (hid ? ', in secret' : '') + '. Then the market card flips and the bank buys what’s left: it pays the company’s value and takes up to ' + L + ' of its debt slots at today’s market. You pay for any other covered slots.' + (S.round === S.rounds - 1 ? ' This is your last chance to sell: after round ' + S.rounds + ' everything is sold at the final market, and you pay all your remaining debt yourself.' : S.varEnd && S.round >= 5 ? ' This could be your last chance to sell: if a “Last round” card comes up when the market moves, round ' + (S.round + 1) + ' is the last and has no company sales.' : '')) +
     '<div class="picks">' + p.comps.map((id, k) => { const c = C(id);
       return '<div class="pick"><input class="sel" type="checkbox" id="sell' + k + '" aria-label="Sell ' + esc(c.name) + '"><div id="sc' + k + '">' + coCard(c) + '</div><div class="more"><label>Debt <select id="sd' + k + '">' +
         [0, 1, 2, 3, 4].filter(j => j >= c.dk).map(j => '<option value="' + j + '"' + ((j - c.dk) * c.step > p.debt ? ' disabled' : '') + '>' + j * c.step + '</option>').join('') + '</select></label><label>' + (hid ? 'Minimum bid' : 'Opening price') + ' <input type="number" step="0.5" id="so' + k + '"></label><span class="mute" id="sm' + k + '"></span></div></div>'; }).join('') + '</div>';
