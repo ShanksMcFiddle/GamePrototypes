@@ -1520,7 +1520,7 @@ const logNote = () => LOG_URL ? '<p class="mute">When the game ends, its log, in
 function sendLog() {
   if (!LOG_URL || (NET.role === 'guest' && NET.started)) return; // online, only the host sends, so each game is saved once
   try {
-    const body = JSON.stringify({ version: PE.RULES, log: logText() });
+    const body = JSON.stringify({ game: 'private-equity', version: PE.RULES, log: logText() });
     fetch(LOG_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body,
       keepalive: new Blob([body]).size < 60000 // lets it finish if the tab closes; browsers cap this at 64 KB
     }).catch(() => {});
