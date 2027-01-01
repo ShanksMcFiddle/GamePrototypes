@@ -157,6 +157,7 @@ header h1{font-size:clamp(26px,4vw,40px)}
 .opp{display:grid;gap:14px}
 #log{max-height:340px;overflow:auto;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 #log p{margin:2px 0}
+.off{opacity:.35;filter:grayscale(1)}
 </style>
 <section class="band" id="pf"><div class="wrap">
 <h2>Your portfolio</h2>
@@ -188,18 +189,18 @@ header h1{font-size:clamp(26px,4vw,40px)}
 <div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px"><button id="copylog">Copy full log</button><span class="mute" id="logmsg" role="status" style="font-size:14px">Every move since the game started, plus where everyone stood each round.</span></div>
 <textarea id="logtext" hidden readonly aria-label="Full game log"></textarea>
 <div id="log"></div>
-<p class="mute" style="font-size:13px;max-width:760px">Prototype rules: v3.7. Assets cost 4 and strip for 4. Debt leaves your track when you load it onto a company. Assumptions: leftover assets from a merge cost 1 cash in total to lease back, unpaid interest is added to your debt, the debt limit is checked after income and interest, a bankrupt player comes last, minors the bank buys go to the discard pile, merged minors and majors leave the game, in round 1 you can strip only companies you already own to pay for a purchase, bots borrow only up to their usual comfort level to buy, and round 8 has no sale phase: the market card flips, income and interest are paid, then everything is sold and all debt is paid off.</p>
+<p class="mute" style="font-size:13px;max-width:760px">Prototype rules: v3.10. Assets cost 4 and strip for 4. Debt leaves your track when you load it onto a company. Assumptions: leftover assets from a merge cost 1 cash in total to lease back, unpaid interest is added to your debt, the debt limit is checked after interest, a bankrupt player comes last, minors the bank buys go to the discard pile, merged minors and majors leave the game, in round 1 you can strip only companies you already own to pay for a purchase, bots borrow only up to their usual comfort level to buy, and the last round has no sale phase or interest: companies pay income, the market card flips, then everything is sold and all debt is paid off. With a variable end, one of three shuffled cards says "Last round". One is turned over after income in rounds 6, 7 and 8.</p>
 </div></section>
 
 <script src="peerjs.min.js"></script>
 <script>
-// Game logic for the private equity prototype (rules v3.5). No DOM here so it can be tested headless.
+// Game logic for the private equity prototype (rules v3.10). No DOM here so it can be tested headless.
 var PE = (function () {
-  const VERSION = 42;
+  const VERSION = 43, RULES = 'v3.10';
   const MULT = [1, 1, 1.5, 2, 2.5, 3, 4];
   const LOAN = [4.5, 4, 4, 3.5, 3, 3, 2.5]; // cheapest when the market is down
   const LIMIT = [0, 1, 1, 2, 2, 3, 4]; // debt slots the bank takes per company
-  const ROUNDS = 8, TURNS = 2, NP = 4, ROW = 4, PREVIEW = 4;
+  const MAX_ROUNDS = 8, END_FROM = 6, TURNS = 2, NP = 4, ROW = 4, PREVIEW = 4;
   const STRIP = 4, BUY = 4, FEE = 1, DEBT_MAX = 30;
   const IND = { H: 'Healthcare', R: 'Retail', E: 'Electronics', D: 'Dining' };
 
@@ -239,6 +240,12 @@ var PE = (function () {
   const DEFAULT_BOTS = ['smart', 'leaser', 'stripper'];
   const botOf = p => BOTS[p.bot] || BOTS[p.style] || {};
 
+  // options chosen when a game starts. rounds: 1 to 8, or 'var' to end after round 6, 7 or 8; sales: 'open' or 'hidden' bids at the end of each round
+  function cleanOpts(o) {
+    const n = Math.floor(Number(o && o.rounds));
+    return { rounds: o && o.rounds === 'var' ? 'var' : n >= 1 && n <= MAX_ROUNDS ? n : MAX_ROUNDS, sales: o && o.sales === 'hidden' ? 'hidden' : 'open' };
+  }
+  const optsText = o => (o.rounds === 'var' ? 'Ends after round 6, 7 or 8' : o.rounds + (o.rounds === 1 ? ' round' : ' rounds')) + ', ' + (o.sales === 'hidden' ? 'hidden bids' : 'open bidding') + ' for company sales';
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const r2 = x => Math.round(x * 2) / 2;
   const whole = x => { x = Math.floor(Number(x)); return Number.isFinite(x) ? x : 0; };
@@ -253,9 +260,11 @@ var PE = (function () {
   const cardText = c => c.move === 'C' ? 'Correction: 1 step toward the middle' : c.move === 0 ? 'No move' : (c.move > 0 ? 'Up ' : 'Down ') + Math.abs(c.move);
 
   // seats (online play): four of {name} for a person or {bot}
-  function newGame(bots, seats) {
+  function newGame(bots, seats, opts) {
     bots = DEFAULT_BOTS.map((d, i) => bots && BOTS[bots[i]] ? bots[i] : d);
     const S = { v: VERSION, round: 1, act: 0, first: 0, phase: 'action', pos: 3, log: [], comps: {}, players: [], row: [], preview: [], compDeck: [], discard: [], majors: [], auc: null, sales: [], saleIdx: 0, saleSetup: 0, over: false, final: null, seq: 0, playerSales: 0, bankSales: 0 };
+    S.opts = cleanOpts(opts); S.rounds = S.opts.rounds === 'var' ? MAX_ROUNDS : S.opts.rounds; // the last round there could be
+    if (S.opts.rounds === 'var') { S.endCards = shuffle(['last', 'on', 'on']); S.goOn = 0; } // one card for each of rounds 6, 7 and 8
     for (const ind in NAMES) NAMES[ind].forEach((name, k) => {
       const f = PROFILES[k], id = ind + '-' + (k + 1);
       S.comps[id] = { id, type: 'minor', name, ind, profile: f.key, share: f.share, brand: f.brand, av: f.av, inc: f.inc, has: f.has, step: f.step, prices: f.prices, state: f.has ? 'whole' : 'empty', dk: 0, owner: null };
@@ -273,6 +282,7 @@ var PE = (function () {
     S.compDeck = shuffle(Object.keys(S.comps).filter(id => !/-1$/.test(id)));
     S.row = S.compDeck.splice(0, ROW);
     S.preview = S.compDeck.splice(0, PREVIEW);
+    log(S, 'Setup: rules ' + RULES + '. ' + optsText(S.opts) + '.');
     log(S, 'Setup: market card "' + cardText(S.card) + '". Market at ×' + MULT[S.pos] + '.');
     S.out = {}; S.passer = null; snapshot(S, 'Start of round 1'); startAuctions(S);
     return S;
@@ -550,12 +560,48 @@ var PE = (function () {
     }
   }
 
+  // ---------- hidden bids: each other player bids or passes in secret, then all bids are shown at once ----------
+  const sealNext = S => { const i = S.auc.order.find(x => !S.auc.bids.some(b => b.i === x)); return i === undefined ? null : i; };
+  // amt = 'pass' or a number. Zero is always allowed, but only bids that meet the minimum can win
+  function sealBid(S, pi, amt) {
+    const a = S.auc, p = S.players[pi]; let b = null;
+    if (amt !== 'pass') {
+      if (String(amt).trim() === '' || !Number.isFinite(Number(amt))) return 'Enter a bid, or pass.';
+      b = r2(Number(amt)); if (b === 0) b = 0;
+      if (b > 0 && b > p.cash) return 'You only have ' + p.cash + ' cash.';
+      if (b !== 0 && b < a.open) return 'Bid at least the minimum of ' + a.open + ', or bid 0, or pass.';
+    }
+    a.bids.push({ i: pi, b }); return null;
+  }
+  function sealReveal(S) {
+    const a = S.auc, c = S.comps[a.id], ok = a.bids.filter(x => x.b != null && x.b >= a.open);
+    log(S, 'Bids for ' + c.name + ' (minimum ' + a.open + '): ' + a.bids.map(x => S.players[x.i].name + ' ' + (x.b == null ? 'passed' : x.b)).join(', ') + '.');
+    a.shown = true; a.high = ok.length ? Math.max(...ok.map(x => x.b)) : null;
+    a.tied = ok.filter(x => x.b === a.high).map(x => x.i);
+    if (a.tied.length > 1) { S.phase = 'tie'; log(S, S.players[a.seller].name + ' must choose who gets ' + c.name + '.'); return; }
+    a.hb = a.tied.length ? a.tied[0] : null; aucResolve(S);
+  }
+  // the seller picks which of the tied players gets the company
+  function pickWinner(S, pi, who) {
+    const a = S.auc; who = Number(who); if (!a.tied.includes(who)) return 'Pick one of the tied players.';
+    a.hb = who; log(S, S.players[pi].name + ' chose ' + (S.players[who].name === 'You' ? 'you' : S.players[who].name) + ' from the tied bids.'); aucResolve(S); return null;
+  }
+  function botSeal(S, pi) { // holds back a quarter of the gap between the minimum and what the company is worth to it
+    const a = S.auc, w = worth(S, pi, S.comps[a.id]), cap = Math.min(w, S.players[pi].cash);
+    if (a.open > cap) return sealBid(S, pi, 'pass');
+    sealBid(S, pi, Math.max(a.open, Math.floor(2 * (cap - (cap - a.open) / 4)) / 2));
+  }
+  function botPick(S) { const a = S.auc; return pickWinner(S, a.seller, a.tied.slice().sort((x, y) => liquidation(S, S.players[x]).total - liquidation(S, S.players[y]).total)[0]); } // sells to whoever is furthest behind
+
   // ---------- end of round ----------
   // end of round: income first; the last round stops there and goes to the final sell-off
   function startSales(S) {
     collectIncome(S);
-    if (S.round >= ROUNDS) {
-      S.sales = []; log(S, 'The last round is over: no company sales and no interest.');
+    const card = S.endCards && S.round >= END_FROM ? S.endCards[S.round - END_FROM] : null;
+    if (card) log(S, 'End card: ' + (card === 'last' ? '"Last round". The game ends after this round.' : '"Keep playing". The game goes on to round ' + (S.round + 1) + '.'));
+    if (card === 'on') S.goOn = S.round;
+    if (card ? card === 'last' : S.round >= S.rounds) {
+      S.rounds = S.round; S.sales = []; log(S, 'The last round is over: no company sales and no interest.');
       if (S.deck.length) { S.card = S.deck.shift(); moveMarket(S, S.card); log(S, 'Final market card: ' + S.card.back + ' back, "' + cardText(S.card) + '". Market now ×' + MULT[S.pos] + '.'); }
       return endGame(S);
     }
@@ -585,7 +631,8 @@ var PE = (function () {
     for (let k = 1; k < NP; k++) others.push((s.pi + k) % NP);
     S.auc = { kind: 'sale', id: s.id, seller: s.pi, high: null, hb: null, order: others, out: [], ptr: 0, open: s.open };
     S.phase = 'auction';
-    log(S, 'Auction: ' + c.name + ' from ' + S.players[s.pi].name + ', opening at ' + s.open + (c.dk ? ', carrying ' + debtOn(c) + ' debt.' : '.'));
+    if (S.opts.sales === 'hidden') { S.phase = 'sealed'; S.auc.bids = []; }
+    log(S, 'Auction: ' + c.name + ' from ' + S.players[s.pi].name + (S.phase === 'sealed' ? ', hidden bids, minimum ' : ', opening at ') + s.open + (c.dk ? ', carrying ' + debtOn(c) + ' debt.' : '.'));
   }
   function bankRound(S) {
     S.phase = 'resolving';
@@ -662,7 +709,8 @@ var PE = (function () {
   }
 
   // ---------- bots ----------
-  const roundsLeft = S => ROUNDS - S.round + 1;
+  // rounds left, counting this one. When the last round isn't known yet, it's the average of what could happen
+  const roundsLeft = S => !S.endCards || S.over ? S.rounds - S.round + 1 : S.goOn === S.round ? (S.round === END_FROM ? 2.5 : 2) : S.round <= END_FROM ? END_FROM + 2 - S.round : S.round === END_FROM + 1 ? 1.5 : 1;
   const horizon = S => Math.min(roundsLeft(S), 3);
   const basic = (S, c) => price(c) * mult(S) + income(c) * horizon(S);
   // what an empty minor gains if it's filled on the player's next turn; assets are only worth buying if there's time to earn them back
@@ -676,7 +724,7 @@ var PE = (function () {
     if (st === 'stripper' && c.type === 'minor' && c.state === 'empty') w *= 0.6; // strippers never fill companies, so this is only a place to put debt
     else if (c.type === 'minor' && c.state === 'empty') w += Math.max(0, Math.min(fillGain(S, c), p.cash >= BUY * c.av ? 99 : fillGain(S, c) / 2));
     if (st === 'stripper' && hasWhole(c)) w = Math.max(w, STRIP * stripPlan(c, 9).strip + (c.type === 'minor' ? c.prices[2] : c.base + c.brand) * mult(S));
-    const bank = S.round < (S.auc && S.auc.kind === 'sale' ? ROUNDS - 1 : ROUNDS) ? LIMIT[S.pos] : 0; // the bank takes no debt after the round 7 sales
+    const bank = S.round < (S.auc && S.auc.kind === 'sale' ? S.rounds - 1 : S.rounds) ? LIMIT[S.pos] : 0; // the bank takes no debt after the last sales
     if (st !== 'builder') w += Math.min(p.debt, bank * c.step) * 0.5; // room to unload debt
     if (st === 'builder' && roundsLeft(S) > 2 && p.comps.some(id => S.comps[id].ind === c.ind)) w *= 1.2; // merger pieces, while there's time to merge
     if (!income(c) && c.type === 'minor' && typeof c.owner === 'number') w *= st === 'stripper' ? 0.2 : 0.6; // a shell is only worth its resale
@@ -723,7 +771,7 @@ var PE = (function () {
     return best;
   }
   function leaseAhead(S, pi) {
-    const p = S.players[pi], now = bestUse(S, pi), turns = (ROUNDS - S.round) * TURNS + (S.act < NP ? 1 : 0);
+    const p = S.players[pi], now = bestUse(S, pi), turns = (S.rounds - S.round) * TURNS + (S.act < NP ? 1 : 0);
     let plan = null;
     if (turns > 0) for (const id of p.comps) for (let n = 1; n <= wholeSlots(S.comps[id]) && n * FEE <= p.cash; n++) {
       const T = trial(S, pi), before = worthNow(S, p); if (A_lease(T, pi, id, n)) continue;
@@ -737,7 +785,7 @@ var PE = (function () {
   function botAction(S, pi) {
     const bot = botOf(S.players[pi]); if (bot.cap && leverFirst(S, pi, bot)) return null;
     if (bot.lease && leaseAhead(S, pi)) return null;
-    const p = S.players[pi], st = p.style, m = mult(S), last = S.round === ROUNDS, cs = p.comps.map(id => S.comps[id]);
+    const p = S.players[pi], st = p.style, m = mult(S), last = S.round === S.rounds, cs = p.comps.map(id => S.comps[id]);
     if (p.assets && (m >= 3 || (st === 'stripper' && m >= 2) || (last && S.act >= NP))) return A_sellAssets(S, pi, p.assets);
     if (st !== 'stripper') {
       let best = null;
@@ -775,7 +823,7 @@ var PE = (function () {
     for (const id of p.comps) {
       const c = S.comps[id], shell = !hasWhole(c), late = roundsLeft(S) < 3;
       const sell = b.flip ? (shell ? c.has || c.type === 'major' || late : m >= 2.5 || (m >= 2 && next === 'Bear')) : (shell && (c.has || late)) || (m >= 3 && next !== 'Bull') || m === 4;
-      const lastChance = S.round === ROUNDS - 1 && Math.min(debt, L * c.step) > income(c);
+      const lastChance = S.round === S.rounds - 1 && Math.min(debt, L * c.step) > income(c);
       if (!sell && !lastChance) continue;
       const aim = Math.min(4, L + (next === 'Bull' ? 1 : 0)); let k = c.dk; while (k < aim && debt >= c.step) { k++; debt -= c.step; }
       list.push({ id, k, open: Math.max(0, Math.floor(2 * (price(c) * m - Math.max(0, k - L) * c.step)) / 2) });
@@ -783,9 +831,9 @@ var PE = (function () {
     declareSales(S, pi, list);
   }
   function botSales(S, pi) {
-    const bot = botOf(S.players[pi]); if (bot.cap && S.round < ROUNDS) return leverSales(S, pi, bot);
+    const bot = botOf(S.players[pi]); if (bot.cap && S.round < S.rounds) return leverSales(S, pi, bot);
     const p = S.players[pi], st = p.style, m = mult(S), L = LIMIT[S.pos], next = S.deck[0] ? S.deck[0].back : '';
-    if (S.round === ROUNDS) return declareSales(S, pi, []); // liquidation handles it
+    if (S.round === S.rounds) return declareSales(S, pi, []); // liquidation handles it
     const list = []; let debt = p.debt, purse = p.cash;
     for (const id of p.comps) {
       const c = S.comps[id], shell = !hasWhole(c);
@@ -813,7 +861,7 @@ var PE = (function () {
     aucPass(S, pi); return null;
   }
 
-  return { BOTS, DEFAULT_BOTS, botOf, VERSION, MULT, LOAN, LIMIT, ROUNDS, TURNS, NP, IND, STRIP, BUY, FEE, DEBT_MAX, maxLoans, overBy, canRaise, firePay, botFire, newGame, curPlayer, mult, income, price, debtOn, stateText, hasWhole, hasLeased, wholeSlots, openSlots, needs, stripPlan, leaseSize, bankMatch, bracket, cardText,
+  return { BOTS, DEFAULT_BOTS, botOf, VERSION, RULES, MULT, LOAN, LIMIT, MAX_ROUNDS, END_FROM, cleanOpts, optsText, roundsLeft, sealNext, sealBid, sealReveal, pickWinner, botSeal, botPick, TURNS, NP, IND, STRIP, BUY, FEE, DEBT_MAX, maxLoans, overBy, canRaise, firePay, botFire, newGame, curPlayer, mult, income, price, debtOn, stateText, hasWhole, hasLeased, wholeSlots, openSlots, needs, stripPlan, leaseSize, bankMatch, bracket, cardText,
     A_loans, A_pay, A_strip, A_lease, A_place, A_sellAssets, A_squeeze, A_pass, A_merge, mergePlan, possibleMerges,
     afterAction, startFloat, aucNext, aucMin, aucBid, aucPass, aucDone, aucResolve, setupPlayer, declareSales, bankRound, liquidation,
     botAction, botSales, botBid, botNominate, botRaise, buyPower, payForCompany, skipNomination };
@@ -836,7 +884,7 @@ const NET = { role: null, started: false, code: '', peer: null, conn: null, seat
 const PEER_OPTS = window.PE_PEER_OPTS || {}, PREFIX = 'privateequity-', WIRE = PE0.VERSION + '.1';
 const clean = n => { n = String(n ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return !n || /^you\b/i.test(n) ? 'Player' : n; };
 // which moves are allowed in each phase
-const MOVES = { nominate: ['startFloat', 'skipNomination'], raise: ['payForCompany', 'A_loans', 'A_strip'], auction: ['aucBid', 'aucPass'], saleSetup: ['declareSales'], fire: ['firePay', 'A_sellAssets', 'A_strip'],
+const MOVES = { nominate: ['startFloat', 'skipNomination'], raise: ['payForCompany', 'A_loans', 'A_strip'], auction: ['aucBid', 'aucPass'], sealed: ['sealBid'], tie: ['pickWinner'], saleSetup: ['declareSales'], fire: ['firePay', 'A_sellAssets', 'A_strip'],
   action: ['A_loans', 'A_pay', 'A_strip', 'A_lease', 'A_place', 'A_sellAssets', 'A_squeeze', 'A_pass', 'A_merge'] };
 const NOSEAT = ['payForCompany', 'firePay'];
 const PE = Object.create(PE0);
@@ -855,7 +903,7 @@ PE.afterAction = st => { if (!guesting()) PE0.afterAction(st); };
 // who has to act now; null while the game settles something by itself
 function actor() {
   if (!S || S.over) return null;
-  return S.phase === 'action' ? PE.curPlayer(S) : S.phase === 'nominate' ? S.noms[0] : S.phase === 'raise' ? S.auc.hb : S.phase === 'auction' ? PE.aucNext(S) : S.phase === 'saleSetup' ? PE.setupPlayer(S) : S.phase === 'fire' ? S.fireQ[0] : null;
+  return S.phase === 'action' ? PE.curPlayer(S) : S.phase === 'nominate' ? S.noms[0] : S.phase === 'raise' ? S.auc.hb : S.phase === 'auction' ? PE.aucNext(S) : S.phase === 'sealed' ? PE.sealNext(S) : S.phase === 'tie' ? S.auc.seller : S.phase === 'saleSetup' ? PE.setupPlayer(S) : S.phase === 'fire' ? S.fireQ[0] : null;
 }
 const human = i => i != null && S.players[i].style === 'human';
 
@@ -868,12 +916,14 @@ const joined = () => NET.seats.filter(x => x.conn);
 function cast(only) {
   if (NET.role !== 'host' || !NET.started) return;
   const { log, ...rest } = S, s = { ...rest, compDeck: [], deck: S.deck.map((c, i) => i ? {} : { back: c.back }) }; // guests don't get the hidden cards
+  if (s.endCards) s.endCards = s.endCards.map(() => '');
+  const bids = S.phase === 'sealed' ? S.auc.bids : null; // nor each other's hidden bids
   NET.seats.forEach((x, i) => {
     if (!x.conn || (only != null && only !== i)) return;
-    const from = x.sent || 0; send(x.conn, { t: 'state', json: JSON.stringify({ s, log: S.log.filter(l => l.n > from), reset: !from, seat: i, code: NET.code }) }); x.sent = S.seq;
+    const from = x.sent || 0; send(x.conn, { t: 'state', json: JSON.stringify({ s: bids ? { ...s, auc: { ...S.auc, bids: bids.map(b => b.i === i ? b : { i: b.i }) } } : s, log: S.log.filter(l => l.n > from), reset: !from, seat: i, code: NET.code }) }); x.sent = S.seq;
   });
 }
-function lobbyCast() { joined().forEach(x => send(x.conn, { t: 'lobby', seats: NET.seats.map(y => ({ name: y.name || null, bot: y.kind === 'bot' })) })); }
+function lobbyCast() { joined().forEach(x => send(x.conn, { t: 'lobby', seats: NET.seats.map(y => ({ name: y.name || null, bot: y.kind === 'bot' })), opts })); }
 function uniqueName(n, skip) { const used = NET.seats.filter((_, k) => k !== skip).map(x => (x.name || '').toLowerCase()); let m = n, k = 2; while (used.includes(m.toLowerCase())) m = n.slice(0, 14) + ' ' + k++; return m; }
 function hostGame(name) {
   NET.role = 'host'; NET.started = false; NET.msg = '';
@@ -934,7 +984,7 @@ function startOnline() {
   if (NET.role !== 'host' || !NET.code) return;
   NET.seats.forEach((x, i) => { if (i && !x.conn) { x.kind = 'bot'; x.name = null; x.tok = null; } x.sent = 0; });
   NET.started = true; ME = 0; ui = null; err(''); PAUSE = false; closeMenu();
-  S = PE0.newGame(null, NET.seats.map(x => x.name ? { name: x.name } : { bot: x.bot }));
+  S = PE0.newGame(null, NET.seats.map(x => x.name ? { name: x.name } : { bot: x.bot }), opts);
   endRecap(); markSeen(); lobby(false); renderLobby(); lobbyCast(); step();
 }
 
@@ -959,7 +1009,7 @@ function connect() {
 function guestData(d) {
   if (NET.role !== 'guest' || !d || typeof d !== 'object') return;
   if (d.t === 'no') { NET.started = false; leave(true); netMsg(String(d.why)); return; }
-  if (d.t === 'lobby') { NET.lobby = d.seats; renderLobby(); return; }
+  if (d.t === 'lobby') { NET.lobby = d.seats; NET.opts = d.opts; renderLobby(); return; }
   if (d.t === 'err') { err(String(d.e)); return; }
   if (d.t !== 'state' || typeof d.json !== 'string' || /[<>]/.test(d.json)) return;
   const m = JSON.parse(d.json), old = S, first = !NET.started || (m.reset && m.s.seq < (old?.seq ?? 0));
@@ -997,11 +1047,11 @@ function renderLobby() {
     h = '<h2>' + (NET.code ? 'Your code: <span class="code">' + NET.code + '</span>' : 'Getting a code…') + '</h2><p class="mute">Other players open this same page, choose Play online and enter the code. ' + (NET.started ? 'If someone drops out, they can rejoin with the Rejoin button. ' : '') + 'Keep this page open, because the game runs here.</p><div class="seats">' +
       NET.seats.map((x, i) => '<div><label' + (i && !x.conn ? ' for="ns' + i + '"' : '') + '>Seat ' + (i + 1) + '</label>' + (!i ? '<span>' + esc(x.name) + ' (you)</span>' : x.conn ? '<span>' + esc(x.name) + ' has joined</span>' : NET.started ? '<span>' + (x.name ? esc(x.name) + ' (disconnected, played by a bot)' : 'Bot: ' + esc(PE.BOTS[x.bot].label)) + '</span>' :
         '<select id="ns' + i + '"><option value=""' + (x.kind === 'open' ? ' selected' : '') + '>Open for a player</option>' + opts(x.kind === 'bot' ? x.bot : '') + '</select>') + '</div>').join('') + '</div>' +
-      (NET.started ? '' : '<p class="mute">Open seats that nobody has joined become bots when you start.</p>') + msg +
+      (NET.started ? '' : '<p class="mute">Open seats that nobody has joined become bots when you start.</p>') + (NET.started && !S.over ? '' : optFields('n') + logNote()) + msg +
       (NET.started && !S.over ? '' : '<button class="go" id="startonline"' + (NET.code ? '' : ' disabled') + '>' + (NET.started ? 'Play again' : 'Start game') + '</button> ') + (NET.started ? '<button id="closeonline">Close</button> ' : '') + '<button class="warn" id="leave">' + (NET.started ? 'End online game' : 'Cancel') + '</button>';
   } else {
     h = '<h2>' + (NET.lost ? 'Lost the connection to the host' : NET.started ? 'Playing online' : NET.lobby ? 'You’re in game ' + esc(NET.code) : 'Connecting to ' + esc(NET.code) + '…') + '</h2><p class="mute">' + (NET.lost ? 'If the host still has the game open, you can get your seat back. A bot plays for you until then.' : NET.started ? 'The host can start another game when this one ends.' : NET.lobby ? 'Waiting for the host to start.' : 'This can take a few seconds.') + '</p>' +
-      (NET.lobby && !NET.started ? '<div class="seats">' + NET.lobby.map((x, i) => '<div><label>Seat ' + (i + 1) + '</label><span>' + (x.name ? esc(x.name) : x.bot ? 'Bot' : 'Open') + '</span></div>').join('') + '</div>' : '') + msg +
+      (NET.lobby && !NET.started ? '<p>' + esc(PE.optsText(PE.cleanOpts(NET.opts))) + '.</p>' + logNote() + '<div class="seats">' + NET.lobby.map((x, i) => '<div><label>Seat ' + (i + 1) + '</label><span>' + (x.name ? esc(x.name) : x.bot ? 'Bot' : 'Open') + '</span></div>').join('') + '</div>' : '') + msg +
       (NET.lost ? '<button class="go" id="rejoin">Rejoin</button> ' : NET.started ? '<button id="closeonline">Close</button> ' : '') + '<button class="warn" id="leave">Leave</button>';
   }
   b.innerHTML = '<div class="wrap">' + h + '</div>';
@@ -1010,23 +1060,39 @@ function renderLobby() {
   on('host', () => { const n = name(); if (n) hostGame(n); });
   on('join', () => { const n = name(); if (!n) return; const c = $('code').value.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) return netMsg('Enter the 5-letter code from the host.'); joinGame(n, c); });
   if ($('code')) $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
-  on('closeonline', () => { lobby(false); if (!NET.role) showMenu(); }); on('leave', () => leave()); on('startonline', startOnline); on('rejoin', connect);
+  on('closeonline', () => { lobby(false); if (!NET.role) showMenu(); }); on('leave', () => leave()); on('startonline', startOnline); onOpts('n', lobbyCast); on('rejoin', connect);
   NET.seats.forEach((x, i) => { if ($('ns' + i)) $('ns' + i).onchange = e => { x.kind = e.target.value ? 'bot' : 'open'; if (e.target.value) x.bot = e.target.value; lobbyCast(); }; });
 }
 
 let bots = PE.DEFAULT_BOTS.slice();
 try { const b = JSON.parse(localStorage.getItem('pe-bots-3')); if (Array.isArray(b) && b.length === 3 && b.every(k => PE.BOTS[k])) bots = b; } catch {}
-function fresh() { S = PE.newGame(bots); S.date = longDate(); S.started = true; ui = null; markSeen(); }
+let opts = PE.cleanOpts();
+try { opts = PE.cleanOpts(JSON.parse(localStorage.getItem('pe-opts'))); } catch {}
+// the two game options, shown in the new game panel and the host's lobby
+const optFields = k => '<div class="seats"><div><label for="' + k + 'rounds">Number of rounds</label><select id="' + k + 'rounds">' + [1, 2, 3, 4, 5, 6, 7, 8, 'var'].map(n => '<option value="' + n + '"' + (n === opts.rounds ? ' selected' : '') + '>' + (n === 'var' ? 'Ends after round 6, 7 or 8' : n) + '</option>').join('') + '</select><span class="mute" id="' + k + 'rtext"></span></div>' +
+  '<div><label for="' + k + 'sales">Selling companies to other players</label><select id="' + k + 'sales">' + [['open', 'Open auction'], ['hidden', 'Hidden bids']].map(([v, t]) => '<option value="' + v + '"' + (v === opts.sales ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><span class="mute" id="' + k + 'stext"></span></div></div>';
+function onOpts(k, then) {
+  if (!$(k + 'rounds')) return;
+  const show = () => {
+    $(k + 'rtext').textContent = opts.rounds === 'var' ? 'A hidden card decides which. You find out after everyone’s turns, before companies are sold.' : 'The last round has no company sales and no interest.';
+    $(k + 'stext').textContent = opts.sales === 'hidden' ? 'Everyone bids in secret, then all bids are shown at once.' : 'Players take turns raising the bid or dropping out.';
+  };
+  $(k + 'rounds').onchange = $(k + 'sales').onchange = () => { opts = PE.cleanOpts({ rounds: $(k + 'rounds').value, sales: $(k + 'sales').value }); try { localStorage.setItem('pe-opts', JSON.stringify(opts)); } catch {} show(); then?.(); };
+  show();
+}
+function fresh() { S = PE.newGame(bots, null, opts); S.date = longDate(); S.started = true; ui = null; markSeen(); }
 // new game panel: pick each opponent from the original or new set
 function setup(open) {
-  const box = $('setup'); box.hidden = !open; if (!open) return; lobby(false);
+  const box = $('setup'); box.hidden = !open;
+  document.querySelectorAll('#market,#act,.band').forEach(e => { e.inert = open; e.classList.toggle('off', open); }); // the game can't be used until it starts
+  if (!open) return; lobby(false);
   const opts = sel => ['Strong', 'Medium', 'Weak'].map(set => '<optgroup label="' + set + '">' + Object.entries(PE.BOTS).filter(([, b]) => b.set === set).map(([k, b]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') + '</optgroup>').join('');
   box.innerHTML = '<div class="wrap"><h2>New game</h2><p class="mute">Choose your three opponents. You can pick the same one more than once.</p><div class="seats">' +
     bots.map((k, i) => '<div><label for="seat' + i + '">Opponent ' + (i + 1) + '</label><select id="seat' + i + '">' + opts(k) + '</select><span class="mute" id="about' + i + '"></span></div>').join('') +
-    '</div><button class="go" id="startgame">Start game</button> <button id="closesetup">Cancel</button></div>';
+    '</div>' + optFields('g') + logNote() + '<button class="go" id="startgame">Start game</button> <button id="closesetup">Cancel</button></div>';
   const picked = () => [0, 1, 2].map(i => $('seat' + i).value);
   const about = () => picked().forEach((k, i) => { const t = PE.BOTS[k].about; $('about' + i).textContent = t[0].toUpperCase() + t.slice(1) + '.'; });
-  about(); for (let i = 0; i < 3; i++) $('seat' + i).onchange = about;
+  onOpts('g'); about(); for (let i = 0; i < 3; i++) $('seat' + i).onchange = about;
   $('startgame').onclick = () => { PAUSE = false; bots = picked(); try { localStorage.setItem('pe-bots-3', JSON.stringify(bots)); } catch {} setup(false); fresh(); err(''); step(); };
   $('closesetup').onclick = () => { setup(false); if (PAUSE) showMenu(); else $('menubtn').focus(); };
   $('seat0').focus();
@@ -1052,8 +1118,10 @@ const pill = (x, y, w, h, fill) => `<rect x="${x - w / 2}" y="${y}" width="${w}"
 // one asset spot: printed circle, or the token covering it
 function spot(x, y, r, v, state, bold) {
   if (state === 'whole') return `<circle cx="${x}" cy="${y}" r="${r}" fill="#2f7d3a"/>` + txt(v, x, y + r * .44, r * 1.28, '#c9f0c4');
-  if (state === 'leased') return `<circle cx="${x}" cy="${y}" r="${r}" fill="#4a4d52"/>` + txt('−' + v, x, y + r * .42, r * 1.2, '#d3d6db');
-  return `<circle cx="${x}" cy="${y}" r="${r - 1.5}" fill="#fff" stroke="${bold ? INK : '#b08a00'}" stroke-width="3"${bold ? '' : ' stroke-dasharray="9 6"'}/>` + txt(v, x, y + r * .44, r * 1.28, bold ? INK : '#f2d36b');
+  if (state === 'leased') return `<circle cx="${x}" cy="${y}" r="${r}" fill="#f5c92c"/>` + txt('−' + v, x, y + r * .42, r * 1.2, INK);
+  // printed circle: solid line and solid number if the company comes with its asset, dashed line and outlined number if it comes in empty
+  return `<circle cx="${x}" cy="${y}" r="${r - 1.5}" fill="#fff" stroke="${INK}" stroke-width="3"${bold ? '' : ' stroke-dasharray="9 6"'}/>` +
+    (bold ? txt(v, x, y + r * .44, r * 1.28, INK) : `<text x="${x}" y="${y + r * .44}" font-size="${r * 1.28}" text-anchor="middle" fill="#fff" stroke="${INK}" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${v}</text>`);
 }
 const debtRow = (c, x0, gap, y, r, size) => [1, 2, 3, 4].map(k => { const x = x0 + (k - 1) * gap, on = c.dk === k;
   return `<circle cx="${x}" cy="${y}" r="${r - 1.5}" fill="${on ? RED : '#fff'}" stroke="${RED}" stroke-width="3"/>` + txt(on ? '−' + k * c.step : k * c.step, x, y + size * .35, on && k * c.step > 9 ? size * .85 : size, on ? '#ffd9dc' : RED); }).join('');
@@ -1076,9 +1144,8 @@ function majorCard(c) {
   const n = c.slots.length, xs = n === 4 ? [98, 293, 487, 682] : [153, 390, 627], filled = c.w + c.l;
   let b = ''; for (let i = 0; i < c.need; i++) b += icon(c.side === 'C' && i ? 'any' : c.ind, 34 + i * 40, 24, .92);
   b += txt(c.blank ? ind(c) + ' ' + (c.side === 'M' ? 'merger' : 'conglomerate') : c.name, 34 + c.need * 40 + 12, 56, c.name && c.name.length > 27 ? 26 : c.name && c.name.length > 22 ? 30 : 34, INK, 'start');
-  // the namesake's brand power, added to every sale to the bank (written on in the physical game)
-  if (c.blank) b += `<rect x="636" y="22" width="110" height="46" rx="10" fill="#fff" stroke="${RED}" stroke-width="3" stroke-dasharray="9 6"/>` + burst(648, 32);
-  else for (let i = 0; i < c.brand; i++) b += burst(746 - 29 * (i + 1) + 3, 32);
+  // the namesake's brand power, added to every sale to the bank (the namesake is tucked under the major in the physical game)
+  if (!c.blank) for (let i = 0; i < c.brand; i++) b += burst(746 - 29 * (i + 1) + 3, 32);
   const baseP = c.base ?? (c.size === 'Small' ? 3 : 4);
   c.slots.forEach((s, i) => {
     b += spot(xs[i], 148, 62, s[0], i < c.w ? 'whole' : i < filled ? 'leased' : '');
@@ -1107,9 +1174,9 @@ function news() {
   const out = [];
   for (const l of S.log) {
     if (l.n <= (seen ?? S.seq)) break;
-    if (l.x || /^\s/.test(l.t) || / nominated |nominate a company|^Auction:|^No player bought|put up|time to sell|^— Round|^Setup|^Game over|no more auctions/.test(l.t)) continue;
+    if (l.x || /^\s/.test(l.t) || / nominated |nominate a company|^Auction:|^No player bought|put up|time to sell|must choose who gets|from the tied bids|^— Round|^Setup|^Game over|no more auctions/.test(l.t)) continue;
     const who = (l.t.match(new RegExp('^' + NAME())) || [''])[0];
-    const kind = /^(Final m|M)arket card/.test(l.t) ? 'market' : /: (income|interest) /.test(l.t) ? 'income' : /^The bank bought| bought .* from /.test(l.t) ? 'sale' : / won .* for /.test(l.t) ? 'auction' : 'turn';
+    const kind = /^((Final m|M)arket|End) card/.test(l.t) ? 'market' : /: (income|interest) /.test(l.t) ? 'income' : /^The bank bought|^Bids for | bought .* from /.test(l.t) ? 'sale' : / won .* for /.test(l.t) ? 'auction' : 'turn';
     if (kind === 'turn' && who === me().name) continue; // you know what you did
     out.unshift({ ...l, who, kind });
   }
@@ -1140,7 +1207,7 @@ function showRecap(items, then) {
 // ---------- full log as text ----------
 function logText() {
   const full = S.log.length && S.log[S.log.length - 1].n === 1;
-  return ['Private Equity prototype, full game log' + (full ? '' : ' (the start of this game was not recorded)'), 'Date: ' + (S.date || longDate()), 'Players: ' + S.players.map(p => p.name + ' (' + (PE.botOf(p).label || 'person') + ')').join(', '), '', ...S.log.slice().reverse().map(l => 'R' + l.r + ' ' + l.t)].join('\n');
+  return ['Private Equity prototype, full game log' + (full ? '' : ' (the start of this game was not recorded)'), 'Date: ' + (S.date || longDate()), 'Players: ' + S.players.map(p => p.name + ' (' + (PE.botOf(p).label || 'person') + ')').join(', '), 'Rules: ' + PE.RULES, 'Options: ' + PE.optsText(S.opts), '', ...S.log.slice().reverse().map(l => 'R' + l.r + ' ' + l.t)].join('\n');
 }
 async function copyLog() {
   const t = logText(), box = $('logtext');
@@ -1150,12 +1217,15 @@ async function copyLog() {
   $('logmsg').textContent = ok ? 'Copied.' : 'Couldn’t copy automatically. The full log is selected below, so you can copy it yourself.';
 }
 
+// true while it's still unknown which round is the last
+const maybeLast = () => !!S.endCards && !S.over && S.round < S.rounds && !(S.goOn && S.goOn >= S.rounds - 1);
+const endsSoon = () => maybeLast() && S.round >= PE.END_FROM && S.goOn !== S.round; // this round could be the last
 function render() {
   const p = me();
   const cp = S.phase === 'action' ? S.players[PE.curPlayer(S)].name : '';
-  $('status').textContent = S.over ? 'Game over' : 'Round ' + S.round + ' of ' + PE.ROUNDS + (S.phase === 'action' ? ' · turn ' + (Math.floor(S.act / PE.NP) + 1) + ' of ' + PE.TURNS + ' · ' + cp : S.phase === 'nominate' || S.phase === 'raise' || (S.phase === 'auction' && S.auc.kind === 'float') ? ' · auctions' : S.phase === 'fire' ? ' · debt limit' : ' · selling');
+  $('status').textContent = S.over ? 'Game over' : 'Round ' + S.round + ' of ' + (maybeLast() ? (S.round > PE.END_FROM || S.goOn ? '7 or 8' : '6, 7 or 8') : S.rounds) + (S.phase === 'action' ? ' · turn ' + (Math.floor(S.act / PE.NP) + 1) + ' of ' + PE.TURNS + ' · ' + cp : S.phase === 'nominate' || S.phase === 'raise' || (S.phase === 'auction' && S.auc.kind === 'float') ? ' · auctions' : S.phase === 'fire' ? ' · debt limit' : ' · selling');
   $('track').innerHTML = PE.MULT.map((x, i) => '<div class="' + (i === S.pos ? 'on' : '') + '"><b>×' + x + '</b>loan ' + PE.LOAN[i] + '<br>' + PE.LIMIT[i] + ' debt</div>').join('');
-  $('mcards').innerHTML = '<div>Current card: <b>' + esc(S.card.back + ', ' + PE.cardText(S.card)) + '</b></div><div>Forecast: <b>' + (S.deck[0] ? esc(S.deck[0].back) : 'none') + '</b></div><div>First player: <b>' + esc(S.players[S.first].name) + '</b></div><div>Next round: <b>' + (S.round >= PE.ROUNDS ? 'game ends' : esc(S.players[S.passer == null ? (S.first + 1) % PE.NP : S.passer].name) + (S.passer == null ? '</b> unless someone passes first<b>' : '')) + '</b></div>';
+  $('mcards').innerHTML = '<div>Current card: <b>' + esc(S.card.back + ', ' + PE.cardText(S.card)) + '</b></div><div>Forecast: <b>' + (S.deck[0] ? esc(S.deck[0].back) : 'none') + '</b></div><div>First player: <b>' + esc(S.players[S.first].name) + '</b></div><div>Next round: <b>' + (S.over || S.round >= S.rounds ? 'game ends' : (endsSoon() ? 'if the game goes on, ' : '') + esc(S.players[S.passer == null ? (S.first + 1) % PE.NP : S.passer].name) + (S.passer == null ? '</b> unless someone passes first<b>' : '')) + '</b></div>';
   $('dkeybox').innerHTML = debtKey();
   $('mystats').innerHTML = [['Cash', money(p.cash)], ['Debt', p.debt], ['Interest due', PE.bracket(p.debt)], ['Assets', p.assets], ['Income', p.comps.reduce((s, id) => s + PE.income(C(id)), 0)]].map(([a, b]) => '<div><b>' + b + '</b>' + a + '</div>').join('');
   $('mycos').innerHTML = p.comps.map(id => coCard(C(id))).join('') || '<p class="mute">No companies.</p>';
@@ -1216,6 +1286,7 @@ function renderAct() {
     } else pr.textContent = head + '. ' + (b != null ? S.players[b].name + ' is deciding…' : 'Settling…');
     return;
   }
+  if (S.phase === 'sealed' || S.phase === 'tie') return renderSealed(pr, ct, fm);
   if (S.phase === 'fire') return renderFire(pr, ct, fm);
   if (S.phase === 'saleSetup') return renderSales(pr, ct, fm);
   if (S.phase !== 'action') { pr.textContent = 'Working…'; return; }
@@ -1225,6 +1296,26 @@ function renderAct() {
   ct.innerHTML = ACTIONS.map(([k, t]) => '<button id="a_' + k + '"' + (ui === k ? ' class="go"' : '') + (avail(k) ? '' : ' disabled') + '>' + t + '</button>').join('');
   ACTIONS.forEach(([k]) => { $('a_' + k).onclick = () => { ui = k; err(''); renderAct(); }; });
   if (ui) buildForm(ui);
+}
+
+// hidden bids: bid once in secret, or choose between tied bids if it's your company
+function renderSealed(pr, ct, fm) {
+  const a = S.auc, c = C(a.id), b = actor(), mine = a.seller === ME, done = S.log.filter(l => l.r === S.round && /^Bids for /.test(l.t)).map(l => l.t).reverse();
+  const head = 'Sale: ' + c.name + ' from ' + (mine ? 'you' : S.players[a.seller].name) + '. Minimum bid ' + money(a.open) + '.';
+  fm.innerHTML = coCard(c) + (c.dk ? note('The buyer gets ' + PE.debtOn(c) + ' debt with it. It stays on the company, interest-free, until it’s paid off, sold or merged.') : '') + (done.length ? note(done.map(esc).join('<br>')) : '');
+  if (S.phase === 'tie') {
+    if (!mine) { pr.textContent = head + ' ' + S.players[a.seller].name + ' is choosing between the tied bids…'; return; }
+    pr.textContent = 'Tied at ' + money(a.high) + ' for ' + c.name + '. Who gets it?';
+    ct.innerHTML = a.tied.map(i => '<button id="tie' + i + '">' + esc(S.players[i].name) + '</button>').join('');
+    a.tied.forEach(i => { $('tie' + i).onclick = () => { const e = PE.pickWinner(S, ME, i); if (e) return err(e); err(''); step(); }; });
+    return;
+  }
+  if (b !== ME) { pr.textContent = head + ' ' + (b == null ? 'Showing the bids…' : S.players[b].name + ' is bidding…'); return; }
+  pr.textContent = head + ' Make your hidden bid';
+  fm.insertAdjacentHTML('afterbegin', note('You have ' + money(me().cash) + ' cash. You bid once, and the highest bid that meets the minimum wins. You can always bid 0, but it only wins if the minimum is 0 or less. If you pass, you can’t win the company.'));
+  ct.innerHTML = '<label style="display:flex;gap:8px;align-items:center">Bid <input id="hidamt" type="number" step="0.5" value="' + Math.min(a.open, Math.max(0, me().cash)) + '" min="' + Math.min(0, a.open) + '" style="width:100px"></label><button class="go" id="hidbid">Bid</button><button id="hidpass">Pass</button>';
+  const act = v => { const e = PE.sealBid(S, ME, v); if (e) return err(e); err(''); step(); };
+  $('hidbid').onclick = () => act($('hidamt').value); $('hidpass').onclick = () => act('pass');
 }
 
 // over the debt limit: the player chooses how to raise the money
@@ -1270,14 +1361,14 @@ function renderRaise(pr, ct, fm) {
 
 function renderSales(pr, ct, fm) {
   if (PE.setupPlayer(S) !== ME) { pr.textContent = S.players[PE.setupPlayer(S)].name + ' is choosing what to sell…'; return; }
-  const p = me(), L = PE.LIMIT[S.pos];
+  const p = me(), L = PE.LIMIT[S.pos], hid = S.opts.sales === 'hidden';
   pr.textContent = 'End of round ' + S.round + ': sell companies?';
   if (!p.comps.length) { ct.innerHTML = '<button class="go" id="nosale">Continue</button>'; $('nosale').onclick = () => { PE.declareSales(S, ME, []); step(); }; return; }
   const sel = {}; p.comps.forEach(id => sel[id] = C(id).dk);
-  fm.innerHTML = note('Tick the companies to sell, cover their debt slots, and set an opening price. You have ' + p.debt + ' debt on your track. Other players bid first. Then the market card flips and the bank buys what’s left: it pays the company’s value and takes up to ' + L + ' of its debt slots at today’s market. You pay for any other covered slots.' + (S.round === PE.ROUNDS - 1 ? ' This is your last chance to sell: after round 8 everything is sold at the final market, and you pay all your remaining debt yourself.' : '')) +
+  fm.innerHTML = note('Tick the companies to sell, cover their debt slots, and set ' + (hid ? 'a minimum bid' : 'an opening price') + '. You have ' + p.debt + ' debt on your track. Other players bid first' + (hid ? ', in secret' : '') + '. Then the market card flips and the bank buys what’s left: it pays the company’s value and takes up to ' + L + ' of its debt slots at today’s market. You pay for any other covered slots.' + (S.round === S.rounds - 1 ? ' This is your last chance to sell: after round ' + S.rounds + ' everything is sold at the final market, and you pay all your remaining debt yourself.' : S.endCards && S.round >= PE.END_FROM - 1 ? ' This could be your last chance to sell: if round ' + (S.round + 1) + ' is the last, it has no company sales.' : '')) +
     '<div class="picks">' + p.comps.map((id, k) => { const c = C(id);
       return '<div class="pick"><input class="sel" type="checkbox" id="sell' + k + '" aria-label="Sell ' + esc(c.name) + '"><div id="sc' + k + '">' + coCard(c) + '</div><div class="more"><label>Debt <select id="sd' + k + '">' +
-        [0, 1, 2, 3, 4].filter(j => j >= c.dk).map(j => '<option value="' + j + '"' + ((j - c.dk) * c.step > p.debt ? ' disabled' : '') + '>' + j * c.step + '</option>').join('') + '</select></label><label>Opening price <input type="number" step="0.5" id="so' + k + '"></label><span class="mute" id="sm' + k + '"></span></div></div>'; }).join('') + '</div>';
+        [0, 1, 2, 3, 4].filter(j => j >= c.dk).map(j => '<option value="' + j + '"' + ((j - c.dk) * c.step > p.debt ? ' disabled' : '') + '>' + j * c.step + '</option>').join('') + '</select></label><label>' + (hid ? 'Minimum bid' : 'Opening price') + ' <input type="number" step="0.5" id="so' + k + '"></label><span class="mute" id="sm' + k + '"></span></div></div>'; }).join('') + '</div>';
   p.comps.forEach((id, k) => {
     const upd = () => { const c = Object.assign({}, C(id), { dk: +$('sd' + k).value }), m = PE.bankMatch(S, c, c.dk); $('sc' + k).innerHTML = coCard(c); $('so' + k).value = m; $('sm' + k).textContent = money(m) + ' matches the bank today'; };
     upd(); $('sd' + k).onchange = () => { $('sell' + k).checked = true; upd(); }; $('so' + k).oninput = () => { $('sell' + k).checked = true; };
@@ -1323,7 +1414,7 @@ function buildForm(k) {
     fm.innerHTML = note('Only majors can be squeezed. Each squeeze puts one more debt slot on the major, and a major with all four slots full can\u2019t be squeezed.') + picks('pc', cs.filter(c => c.type === 'major' && c.dk < 4).map(c => [c.id, c, 'Squeeze for ' + Math.floor(PE.income(c) / 2) + ', adds ' + c.step + ' debt'])) + ok;
     $('ok').onclick = () => done(PE.A_squeeze(S, ME, val('pc')));
   } else if (k === 'place') {
-    fm.innerHTML = note('Fill as many slots as you like on one company. You have ' + p.assets + ' in assets, and more cost ' + PE.BUY + ' each.') + slotPicker + '<label>Assets to use from your track <input type="number" id="own" min="0" style="width:90px"></label><p id="pinfo" style="margin:0"></p>' + picks('pc', cs.filter(canPlace).map(c => [c.id, c])) + ok;
+    fm.innerHTML = note('Fill as many slots as you like on one company. ' + (p.assets ? 'You have ' + p.assets + ' in assets, and more cost ' : 'Assets cost ') + PE.BUY + ' each.') + slotPicker + '<label' + (p.assets ? '' : ' hidden') + '>Assets to use from your track <input type="number" id="own" min="0" style="width:90px"></label><p id="pinfo" style="margin:0"></p>' + picks('pc', cs.filter(canPlace).map(c => [c.id, c])) + ok;
     const text = (c, n) => { const v = PE.needs(c, n), o = Math.max(0, Math.min(v, Math.floor(+$('own').value || 0))); return 'This takes ' + v + ' in assets. You buy ' + (v - o) + ' of them for ' + PE.BUY * (v - o) + ' cash.'; };
     const show = slots(c => { let n = PE.openSlots(c); while (n > 1 && PE.BUY * Math.max(0, PE.needs(c, n) - p.assets) > p.cash) n--; return n; }, text, (c, n) => { $('own').value = Math.min(p.assets, PE.needs(c, n)); });
     $('own').oninput = show;
@@ -1383,6 +1474,8 @@ function botStep() {
   else if (S.phase === 'nominate') PE.botNominate(S);
   else if (S.phase === 'raise') PE.botRaise(S);
   else if (S.phase === 'auction') { const b = PE.aucNext(S); if (b == null) PE.aucResolve(S); else PE.botBid(S, b); }
+  else if (S.phase === 'sealed') { if (PE.sealNext(S) == null) PE.sealReveal(S); else while (PE.sealNext(S) != null && !human(PE.sealNext(S))) PE.botSeal(S, PE.sealNext(S)); }
+  else if (S.phase === 'tie') PE.botPick(S);
   else if (S.phase === 'saleSetup') PE.botSales(S, PE.setupPlayer(S));
   else if (S.phase === 'fire') PE.botFire(S);
   step();
@@ -1412,7 +1505,7 @@ function showMenu() {
   (live ? $('m_cont') : $('m_bots')).focus();
 }
 function closeMenu() { $('menu').onclose = null; if ($('menu').open) $('menu').close(); }
-function resume() { closeMenu(); PAUSE = false; S.started = true; step(); }
+function resume() { closeMenu(); setup(false); PAUSE = false; S.started = true; step(); }
 $('m_cont').onclick = resume;
 $('m_bots').onclick = () => { closeMenu(); setup(true); };
 $('m_room').onclick = () => { closeMenu(); lobby(true); };
@@ -1420,25 +1513,40 @@ $('m_tut').onclick = () => { closeMenu(); tutStart(); };
 $('menu').addEventListener('cancel', e => { if (!(S && S.started && !S.over)) e.preventDefault(); else { e.preventDefault(); resume(); } });
 $('menubtn').onclick = showMenu;
 
+// ---------- send the finished game's log to the Google Sheet ----------
+// Paste the web app address (it ends in /exec) between the quotes. While it's empty, nothing is sent and players are asked to email the log instead.
+const LOG_URL = '';
+const logNote = () => LOG_URL ? '<p class="mute">When the game ends, its log, including player names, is sent to the designer to help improve the game.</p>' : '';
+function sendLog() {
+  if (!LOG_URL || (NET.role === 'guest' && NET.started)) return; // online, only the host sends, so each game is saved once
+  try {
+    const body = JSON.stringify({ version: PE.RULES, log: logText() });
+    fetch(LOG_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body,
+      keepalive: new Blob([body]).size < 60000 // lets it finish if the tab closes; browsers cap this at 64 KB
+    }).catch(() => {});
+  } catch {}
+}
+
 // ---------- end of game: thanks and feedback email ----------
 const FEEDBACK = 'shanksmcfiddle@gmail.com';
 function mailHref() {
   const d = S.date || longDate(), lines = ['Date: ' + d, 'Players: ' + S.players.map(p => p.name + (p.bot ? ' (' + PE.BOTS[p.bot].label + ' bot)' : '')).join(', ')];
   if (S.final) lines.push('Final: ' + S.final.map(f => f.name + ' ' + (f.bankrupt ? 'bankrupt' : money(f.total))).join(', '));
-  lines.push('', 'Comments:', '', '', 'Game log (paste it below this line):', '');
+  lines.push('', 'Comments:', '', ''); if (!LOG_URL) lines.push('', 'Game log (paste it below this line):', '');
   return 'mailto:' + FEEDBACK + '?subject=' + encodeURIComponent('Private Equity Feedback ' + d) + '&body=' + encodeURIComponent(lines.join('\n'));
 }
 const tryCopy = t => { try { return navigator.clipboard.writeText(t).then(() => true, () => false); } catch { return Promise.resolve(false); } };
 function showEnd() {
   const w = S.final[0], d = $('endpop');
   d.innerHTML = '<h2>Thanks for playing!</h2><p class="mute" style="margin-top:-4px">' + esc(w.name) + (w.name === 'You' ? ' win' : ' wins') + ' with ' + money(w.total) + '.</p>' +
-    '<p>Please send your game log and any feedback that you think will help improve the game. We’ve copied this game log for you. Please click this button and paste it into your email. Feel free to leave any comments as well.</p>' +
-    '<div class="row"><a class="btn go" id="mailbtn" href="' + mailHref() + '" target="_blank" rel="noopener">Email the game log</a><button id="endcopy">Copy the log again</button><button id="endclose">Close</button></div>' +
+    (LOG_URL ? '<p>Your game log is sent to the designer automatically. If you have any feedback that you think will help improve the game, please send it by email.</p>' :
+      '<p>Please send your game log and any feedback that you think will help improve the game. We’ve copied this game log for you. Please click this button and paste it into your email. Feel free to leave any comments as well.</p>') +
+    '<div class="row"><a class="btn go" id="mailbtn" href="' + mailHref() + '" target="_blank" rel="noopener">' + (LOG_URL ? 'Email feedback' : 'Email the game log') + '</a>' + (LOG_URL ? '' : '<button id="endcopy">Copy the log again</button>') + '<button id="endclose">Close</button></div>' +
     '<p class="mute" id="endmsg" role="status">If no email opens, send it to ' + FEEDBACK + '.</p><div id="endfallback"></div>';
-  $('mailbtn').onclick = () => { tryCopy(logText()); };
-  $('endcopy').onclick = endCopy; $('endclose').onclick = () => d.close();
+  $('endclose').onclick = () => d.close();
+  if (!LOG_URL) { $('mailbtn').onclick = () => { tryCopy(logText()); }; $('endcopy').onclick = endCopy; }
   if (!d.open) d.showModal();
-  tryCopy(logText());
+  if (!LOG_URL) tryCopy(logText());
 }
 function endCopy() {
   tryCopy(logText()).then(ok => {
@@ -1447,7 +1555,7 @@ function endCopy() {
     $('endfallback').innerHTML = '<textarea id="copybox2" readonly aria-label="Game log"></textarea>'; $('copybox2').value = logText(); $('copybox2').focus(); $('copybox2').select();
   });
 }
-function maybeEnd() { const k = S.date + S.players.map(p => p.name).join() + S.final?.[0]?.total; if (TUT || !S.over || (NET.started ? endKey === k : S.endShown)) return; if (NET.started) endKey = k; else S.endShown = true; save(); showEnd(); }
+function maybeEnd() { const k = S.date + S.players.map(p => p.name).join() + S.final?.[0]?.total; if (TUT || !S.over || (NET.started ? endKey === k : S.endShown)) return; if (NET.started) endKey = k; else S.endShown = true; save(); sendLog(); showEnd(); }
 
 // ---------- tutorial: a staged game, with some steps played by the player ----------
 let TUT = null, REAL = null;
@@ -1491,7 +1599,7 @@ const mk = (svgs, boxes) => svgs.replace(/<\/svg>\s*$/, boxes.map(([x, y, w, h])
 const majorScreen = (label, c, boxes) => () => { $('prompt').textContent = label; $('controls').innerHTML = ''; $('form').innerHTML = '<div class="co major">' + mk(majorCard(c()), boxes) + '</div>'; };
 const TSTEPS = [
   { t: 'Welcome', s: tutBase, hi: [],
-    x: 'Welcome to Private Equity! You run an investment firm. You’ll buy small companies with borrowed money, then decide what to do with them: build them up, sell off everything they own, or merge them into something bigger. When the price is right, you sell them, along with as much of your debt as the buyer will take. After 8 rounds, everyone sells everything and pays back everything they owe. Whoever has the most cash wins.' },
+    x: 'Welcome to Private Equity! You run an investment firm. You’ll buy small companies with borrowed money, then decide what to do with them: build them up, sell off everything they own, or merge them into something bigger. When the price is right, you sell them, along with as much of your debt as the buyer will take. A full game is 8 rounds. At the end, everyone sells everything and pays back everything they owe. Whoever has the most cash wins.' },
   { t: 'Your portfolio', s: tutBase, hi: ['#pf'],
     x: 'This is your firm. You start with one company and no cash at all. Your debt and assets are tracked here too. Debt costs you interest at the end of every round, and you can never go over 30. Your assets are ones you’ve taken out of your companies by leasing them back, which you can put on other companies or sell.' },
   { t: 'Reading a company card', s: tutBase, hi: ['#mycos .co'],
@@ -1500,9 +1608,9 @@ const TSTEPS = [
       const c = SM('R-1'), v = st => Object.assign({}, c, { state: st });
       $('prompt').textContent = 'Corner Mercantile in its three states, and Bluebird Home Goods as it comes in'; $('controls').innerHTML = '';
       $('form').innerHTML = '<div class="grid">' + [['whole', 'Whole'], ['leased', 'Leased'], ['empty', 'Empty']].map(([k, t]) => '<div><b>' + t + '</b>' + coCard(v(k)) + '</div>').join('') + '<div><b>Comes in empty</b>' + coCard(SM('R-3')) + '</div></div>'; },
-    x: 'An asset can be in three states. Whole, the company earns 4 and is worth 6. Leased means you’ve sold the asset but the company rents it back, so it keeps running: it earns 4 minus the asset’s value, so 1, and is worth 3. Empty means the asset is gone. The company earns nothing and is worth only 1. Most of the game is choosing which state each company should be in. Some companies come in empty. Bluebird Home Goods has a yellow, dashed asset circle, which means it comes with no asset. It earns nothing until you place an asset worth 2 on it.' },
+    x: 'An asset can be in three states. Whole, the company earns 4 and is worth 6. Leased means you’ve sold the asset but the company rents it back, so it keeps running: it earns 4 minus the asset’s value, so 1, and is worth 3. Empty means the asset is gone. The company earns nothing and is worth only 1. Most of the game is choosing which state each company should be in. Some companies come in empty. Bluebird Home Goods has a dashed asset circle with an outlined number, which means it comes with no asset. It earns nothing until you place an asset worth 2 on it.' },
   { t: 'How a round works', s: tutBase, hi: ['#status'],
-    x: 'Every round has three parts. First, players auction off new companies. Then everyone takes up to two turns, with one action per turn. Finally, every company pays its income, players sell companies, the market moves, and everyone pays interest. After 8 rounds, the game ends.' },
+    x: 'Every round has three parts. First, players auction off new companies. Then everyone takes up to two turns, with one action per turn. Finally, every company pays its income, players sell companies, the market moves, and everyone pays interest. A full game is 8 rounds, but you can pick a shorter one when you start.' },
   { t: 'The market', s: tutBase, hi: ['#market'],
     x: 'The market sets three things. The multiplier is what the bank pays for companies and assets. The loan value is how much cash you get for each loan, and loans pay the most when the market is down. The debt number is how much debt the bank will take off a company it buys. The market moves at the end of every round. The forecast hints which way, but it isn’t always right.' },
   { t: 'Auctions', s: tutBase, hi: ['#act'], strict: true,
@@ -1530,7 +1638,7 @@ const TSTEPS = [
   { t: 'Major companies: mergers', s: tutPlaced, hi: ['#form'], show: majorScreen('The small Retail major, merger side', () => exMajor('M', 0, 0), [[26, 10, 100, 62]]),
     x: 'There are two sizes of majors, small and large, and two types, mergers and conglomerates. A merger is made up of companies that are all from the same industry. Each industry has one small major and one large major. A major’s icons show how much market share you need, and you can’t use more companies than that number. So a small merger takes two companies with 2 market share between them, and a large merger takes two or three companies with at least 3. This is the small Retail major. You can tell because it has two Retail icons at the top, meaning it needs 2 market share in Retail.' },
   { t: 'Major companies: asset slots', s: tutPlaced, hi: ['#form'], show: majorScreen('The small Retail major, merger side', () => exMajor('M', 0, 0), [[70, 78, 640, 142]]),
-    x: 'Majors show almost all of the same information as minor companies. First are the asset slots. The small majors have asset slots of 4, 2 and 2. The slots are yellow and dashed, so a major doesn’t come with any assets when you form it. You’ll fill them with assets from the merged companies, your asset track, or the supply. To show you how assets work, we’ll put some examples on this card.' },
+    x: 'Majors show almost all of the same information as minor companies. First are the asset slots. The small majors have asset slots of 4, 2 and 2. The slots are dashed, so a major doesn’t come with any assets when you form it. You’ll fill them with assets from the merged companies, your asset track, or the supply. To show you how assets work, we’ll put some examples on this card.' },
   { t: 'Major companies: filling slots', s: tutPlaced, hi: ['#form'], show: majorScreen('A whole asset in the first slot and a leased asset in the second', () => exMajor('M', 1, 1), [[70, 78, 640, 142]]),
     x: 'Now our company has 4 whole assets and 2 leased assets. Assets on majors are added from left to right, whole assets first and then leased ones. The whole asset fills the first slot and the leased asset fills the next one. As with minors, a slot can’t hold a mix of whole and leased assets. When you strip or lease back assets, you go from right to left.' },
   { t: 'Major companies: income', s: tutPlaced, hi: ['#form'], show: majorScreen('Income comes from the rightmost filled slot', () => exMajor('M', 1, 1), [[322, 222, 136, 52]]),
@@ -1538,7 +1646,7 @@ const TSTEPS = [
   { t: 'Major companies: value', s: tutPlaced, hi: ['#form'], show: majorScreen('Value comes from the rightmost whole slot', () => exMajor('M', 1, 1), [[81, 278, 144, 58]]),
     x: 'A major’s value is the number under the rightmost slot with a whole asset. This one is worth 11. Two slots are filled, but only the first is whole, so you read the value under that one.' },
   { t: 'Major companies: brand power and base price', s: tutPlaced, hi: ['#form'], show: majorScreen('The namesake’s brand power and the printed base price', () => exMajor('M', 1, 1, true), [[640, 14, 122, 62], [28, 364, 202, 88]]),
-    x: 'When you form a major, you pick one of the merged companies as its namesake and write its brand power in the box at the top. Whenever the major is sold to the bank, its brand power is added to its value. If the namesake here had 3 brand power, the bank would pay for 11 plus 3, so 14, times the market multiplier. If a major has no whole assets, it sells for this printed base price plus its brand power instead.' },
+    x: 'When you form a major, you pick one of the merged companies as its namesake and tuck it under the major, so its brand power still shows at the top. Whenever the major is sold to the bank, its brand power is added to its value. If the namesake here had 3 brand power, the bank would pay for 11 plus 3, so 14, times the market multiplier. If a major has no whole assets, it sells for this printed base price plus its brand power instead.' },
   { t: 'Major companies: conglomerates', s: tutPlaced, hi: ['#form'], show: majorScreen('The small Retail major, conglomerate side', () => exMajor('C', 0, 0), [[26, 10, 140, 62]]),
     x: 'Earlier, we said there are two types of majors. A conglomerate works the same way as a merger, except its companies must all be from different industries. Conglomerates also need more market share: 3 for a small one and 4 for a large one. Even though the companies are from different industries, one of them must match the card’s industry. So to make a conglomerate with this card, you’ll need a Retail company.' },
   { t: 'Merging companies', s: tutPlaced, hi: ['#mycos'],
@@ -1555,7 +1663,7 @@ const TSTEPS = [
     x: 'You don’t have to use both turns. Passing ends your turns for the round. The first player to pass, other than whoever has the marker now, goes first next round, which means first pick in the auctions. If nobody else passes, the marker moves one seat clockwise. Scalpel Capital has the marker this round, so if you pass now, it comes to you.' },
   { t: 'Selling companies', s: () => { const s = tutMerged(); s.phase = 'saleSetup'; s.saleSetup = 3; s.sales = []; s.saleIdx = 0; return s; }, hi: ['#act'], strict: true,
     task: 'Tick Bluebird Home Goods, set its debt to 3 and press Confirm sales.', check: () => S.sales.some(x => x.id === 'R-3'), ok: 'Bluebird Home Goods is up for sale with 3 of your debt on it. That debt left your track.',
-    x: 'At the end of the round, every company pays its income first, so a company you’re about to sell still pays you this round. Then you can put companies up for sale. This is your chance to get rid of debt: put some of yours onto the company, and it goes with it to whoever buys it. The other players bid first. Your opening price can even be negative, which means you’re paying someone to take it.' },
+    x: 'At the end of the round, every company pays its income first, so a company you’re about to sell still pays you this round. Then you can put companies up for sale. This is your chance to get rid of debt: put some of yours onto the company, and it goes with it to whoever buys it. The other players bid first. Your opening price can even be negative, which means you’re paying someone to take it. If you start a game with hidden bids, everyone bids once in secret instead of taking turns.' },
   { t: 'Selling to the bank', s: tutSold, hi: ['#market', '#pf .stats'],
     x: 'If nobody buys a company, the market moves and then the bank buys it at its value times the new multiplier. The market went up to ×2.5, and Bluebird Home Goods is worth 5 with its asset, so the bank paid 12.5. It also took 2 debt off the company, and you paid the third. Timing matters: selling just after a bull market can pay double what it would in a bust.' },
   { t: 'Interest and the debt limit', s: tutSold, hi: ['#pf .stats', '#dkeybox'],
@@ -1563,9 +1671,9 @@ const TSTEPS = [
   { t: 'Recaps and the log', s: tutSold, hi: ['.rl', '#logband'],
     x: 'Recaps show what the other funds did since your last move. You can set them to pop up before your turn, after every move, or not at all. The Log keeps everything that happened, round by round.' },
   { t: 'Winning the game', s: tutOver, hi: ['#act'],
-    x: 'Round 8 ends differently: companies pay their income, but there are no company sales and no interest. That makes round 7 your last chance to pass debt on to someone else. After round 8’s income, the last market card flips, everyone sells all their assets and companies to the bank, with each major’s brand power added, and then pays off every point of debt. The most cash wins. In a tie, the player with the fewest whole assets wins, then the one with the most debt.' },
+    x: 'The last round, which is round 8 in a full game, ends differently: companies pay their income, but there are no company sales and no interest. That makes the round before it your last chance to pass debt on to someone else. After the last round’s income, the last market card flips, everyone sells all their assets and companies to the bank, with each major’s brand power added, and then pays off every point of debt. The most cash wins. In a tie, the player with the fewest whole assets wins, then the one with the most debt.' },
   { t: 'Quick tips', s: tutSold, hi: [],
-    x: 'A few tips before you start. Borrow when the market is down, since loans pay more. Strip when you need cash fast, but a company full of whole assets is worth more when the market is up. Watch the major cards, because once they’re gone, nobody can merge. At the end of the game you’ll be able to email your game log and feedback to the designer. Have fun!' }
+    x: 'A few tips before you start. Borrow when the market is down, since loans pay more. Strip when you need cash fast, but a company full of whole assets is worth more when the market is up. Watch the major cards, because once they’re gone, nobody can merge. At the end of the game you’ll be able to email ' + (LOG_URL ? '' : 'your game log and ') + 'feedback to the designer. Have fun!' }
 ];
 // the end-of-round sale: nobody bids on Bluebird, the market rises one step and the bank buys it
 function tutSold() {
@@ -1580,7 +1688,7 @@ function tutOver() {
   s.final = [{ name: 'You', cash: 118.5, assets: 4, companies: 51, debt: 12, total: 161.5 }, { name: 'Vulture Capital', cash: 92, assets: 0, companies: 66, debt: 5, total: 153 }, { name: 'Leaseback Partners', cash: 101, assets: 6, companies: 30, debt: 14, total: 123 }, { name: 'Scalpel Capital', cash: 87.5, assets: 0, companies: 18, debt: 0, total: 105.5 }];
   return s;
 }
-function tutStart() { REAL = S; realSeen = [seen, was0]; PAUSE = true; clearTimeout(timer); TUT = { i: 0 }; tutShow(); }
+function tutStart() { setup(false); REAL = S; realSeen = [seen, was0]; PAUSE = true; clearTimeout(timer); TUT = { i: 0 }; tutShow(); }
 function tutEnd(toMenu) {
   $('tutbox').hidden = true; $('tutdim').hidden = true; tutClear();
   TUT = null; S = REAL || PE.newGame(bots); REAL = null; if (realSeen) [seen, was0] = realSeen; ui = null; err(''); render();
