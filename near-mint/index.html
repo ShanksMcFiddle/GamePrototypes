@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Near Mint Playtest</title>
+<title>Near Mint v4.0 Playtest</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -35,10 +35,11 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-cont
 .logo .slab{background:var(--red);color:#fff;font-weight:900;font-size:13px;padding:6px 9px;border-radius:6px;line-height:1.1;text-align:center}
 h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:900;letter-spacing:-.02em}
 .status{font-weight:600;color:var(--dim)}
+.ver{font-size:.5em;font-weight:600;color:var(--dim)}
 .hbtn{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 <header class="band">
-  <div class="logo"><div class="slab">NM<br>9.8</div><div><h1>Near Mint</h1><div class="status" id="status">Playtest table: you vs. computer players</div></div></div>
+  <div class="logo"><div class="slab">NM<br>9.8</div><div><h1>Near Mint <span class="ver">v4.0</span></h1><div class="status" id="status">Playtest table: you vs. computer players</div></div></div>
   <div class="hbtn"><span class="netchip" id="netchip" hidden></span><button data-a="new" id="newbtn">New game</button><button data-a="menu" id="menubtn">Menu</button><button data-a="toggleset" id="setbtn">Settings</button></div>
 </header>
 
@@ -246,7 +247,7 @@ button.card{padding:0 0 6px;min-height:0}
 #tutcap h2{margin:2px 0 6px;font-size:22px}#tutcap p{margin:0 0 10px;font-size:16px}
 #tutcap .row{display:flex;flex-wrap:wrap;gap:8px}#tutcap .tx{margin-left:auto}
 </style>
-<div id="menu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="menuh"><div class="box menubox"><span class="slab">NM 9.8</span><h2 id="menuh">Near Mint</h2><p class="dim" style="margin:0">Hype the collectibles, time the market, make a killing.</p>
+<div id="menu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="menuh"><div class="box menubox"><span class="slab">NM 9.8</span><h2 id="menuh">Near Mint <span class="ver">v4.0</span></h2><p class="dim" style="margin:0">Hype the collectibles, time the market, make a killing.</p>
 <div class="menuopts"><button class="opt" data-a="m-bots"><b>Play against bots</b><span>You against 2–4 computer players</span></button><button class="opt" data-a="m-room"><b>Start a room</b><span>Host or join an online game with friends</span></button><button class="opt" data-a="m-tut"><b>Watch a tutorial</b><span>18 short steps that walk through a turn</span></button></div></div></div>
 <div id="endpop" class="overlay" hidden role="dialog" aria-modal="true"><div class="box" id="endbox"></div></div>
 <div id="tut" hidden><div id="tuthole"></div><div id="tutcap" role="dialog" aria-live="polite"></div></div>
@@ -297,7 +298,7 @@ function newGame(cfg){
   const n=cfg?cfg.seats.length:Math.min(5,Math.max(3,SET.np|0));
   const gc=Math.max(1,SET.gc|0);
   S={n,players:[],score:[0,0,0,0],mkt:TYPES.map(()=>({n:gc})),handNo:0,trickNo:0,inHand:0,log:[],over:false,pending:null};
-  if(!SIM)REC={format:'near-mint-record',version:2,rules:'Shared pile per item, buyer picks genuine or counterfeit; hype track -8 to 8; no market crashes; every item in a sale sells at one price, then hype drops; double action allows any two trick cards (only same-suit values add together) or two cards combined into one purchase or sale; bots version 2',started:localNow(),date:longDate(),settings:clone(SET),items:TYPES.map((T,i)=>({code:'BSMY'[i],name:T.n})),cardCodes:'Letter = item suit (B Big Headz, S Stuffy Wuffy, M Monstermon, Y Yukk-Yukks), number = value, J = joker',players:[],events:[],lines:[],final:null};
+  if(!SIM)REC={format:'near-mint-record',version:2,release:RELEASE,rules:'Shared pile per item, buyer picks genuine or counterfeit; hype track -8 to 8; no market crashes; every item in a sale sells at one price, then hype drops; double action allows any two trick cards (only same-suit values add together) or two cards combined into one purchase or sale; bots version 2',started:localNow(),date:longDate(),settings:clone(SET),items:TYPES.map((T,i)=>({code:'BSMY'[i],name:T.n})),cardCodes:'Letter = item suit (B Big Headz, S Stuffy Wuffy, M Monstermon, Y Yukk-Yukks), number = value, J = joker',players:[],events:[],lines:[],final:null};
   S.st={tricks:0,hot:0,leadCh:0,top:-1,wrap:0,trend:0,boost:0,pip:0,dbl:0,combo:0,two:0,boosts:0,up:[0,0,0,0,0,0],buyG:0,buyC:0,sold:0};
   S.handsTotal=Math.max(1,SET.hands||2);
   const names=cfg?cfg.seats.map(x=>x.name):['You','Mo','Priya','Dee','Sal'];
@@ -751,7 +752,7 @@ function saveRec(r){try{const a=loadRecs();a.push(r);while(a.length>25)a.shift()
 function renderRecInfo(){const n=loadRecs().length;$('recinfo').innerHTML=`Finished games saved in this browser: ${n}${n?` · <button data-a="copyall" style="font-size:14px;padding:4px 10px;min-height:36px">Copy all saved games</button> <button data-a="clearrecs" style="font-size:14px;padding:4px 10px;min-height:36px">Clear</button>`:''}`}
 function recText(r){
   const st=r.settings;
-  const head=[`Near Mint game record`,`Date: ${r.date||r.started}`,`Started ${r.started}${r.finished?', finished '+r.finished:' (in progress)'}`,
+  const head=[`Near Mint${r.release?' '+r.release:''} game record`,`Date: ${r.date||r.started}`,`Started ${r.started}${r.finished?', finished '+r.finished:' (in progress)'}`,
   `Players: ${r.players.map(p=>p.name+(p.bot?' (bot)':'')).join(', ')}`,
   `Settings: genuine $${st.gen.join('/')}, counterfeit $${st.cf.join('/')} by rank; counterfeit minimum $${st.cfMin}; trick win $${st.win}; trend change $${st.tc} +$${st.ts}; sale bonus +$${st.hot1} (5-6) / +$${st.hot2} (7-8); hype drop ${st.drop} per item sold; fifth pip $${st.pip5}; start cash $${st.cash}; ${st.hands} hands; supply ${st.gc} copies of each item`,
   `Rules: ${r.rules}`,
@@ -914,6 +915,7 @@ document.addEventListener('change',e=>{
 window.addEventListener('beforeunload',()=>{try{NET.peer&&NET.peer.destroy()}catch(e){}});
 
 /* ---------- start menu, end-of-game popup, tutorial ---------- */
+const RELEASE='v4.0'; // game version; also in the page title, the header and the start menu
 const FEEDBACK='shanksmcfiddle@gmail.com';
 const longDate=()=>new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
 const onlineBlocked=()=>typeof Peer==='undefined'||/claude/i.test(location.hostname);
@@ -926,7 +928,7 @@ function mailHref(){
   const lines=[`Date: ${d}`];
   if(REC){lines.push(`Players: ${REC.players.map(p=>p.name+(p.bot?' (bot)':'')).join(', ')}`);if(REC.final)lines.push('Final: '+REC.final.map(f=>`${f.name} $${f.total}`).join(', '))}
   lines.push('','Comments:','','','Game log (paste it below this line):','');
-  return `mailto:${FEEDBACK}?subject=${encodeURIComponent('Near Mint Feedback '+d)}&body=${encodeURIComponent(lines.join('\n'))}`;
+  return `mailto:${FEEDBACK}?subject=${encodeURIComponent(`Near Mint ${RELEASE} Feedback ${d}`)}&body=${encodeURIComponent(lines.join('\n'))}`;
 }
 function showEnd(){
   const w=S.final&&S.final[0];
